@@ -56,6 +56,26 @@ History records when the tracker first observed a play, within its polling inter
 
 ## Quick Start
 
+### Task shortcuts
+
+Install [Task v3](https://taskfile.dev/docs/installation) (`brew install go-task` on macOS).
+From the repository root, run `task` or `task --list` to see the available commands.
+
+| Workflow | Commands |
+| --- | --- |
+| Full Docker stack | `task docker:up`, then open [http://localhost:8080](http://localhost:8080) |
+| Inspect or stop the stack | `task docker:status`, `task docker:logs`, `task docker:down` |
+| Local PostgreSQL | `task dev:db` |
+| Local backend (Java 25) | `task dev:backend` |
+| Local frontend (Node.js 24) | `task frontend:install`, then `task dev:frontend` |
+| Backend verification, frontend tests, and frontend build | `task check` |
+| PostgreSQL integration tests (Docker required) | `task test:postgres` |
+
+For local development, stop the containerized backend if it is running, start
+PostgreSQL, and run the backend and frontend in separate terminals. Run
+`task frontend:install` before the first `task check` and after frontend
+dependency changes.
+
 ### Full Docker stack
 
 Install Docker with the Compose plugin, then run:

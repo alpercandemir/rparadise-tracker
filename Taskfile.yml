@@ -1,0 +1,74 @@
+version: '3'
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
+  dev:db:
+    desc: Start PostgreSQL for local development
+    cmds:
+      - docker compose -f compose.yaml -f compose.dev.yaml up -d --wait postgres
+
+  dev:backend:
+    desc: Run the Spring Boot development server
+    cmds:
+      - ./mvnw spring-boot:run
+
+  dev:frontend:
+    desc: Run the Vite development server
+    cmds:
+      - npm --prefix frontend run dev
+
+  frontend:install:
+    desc: Install frontend dependencies
+    cmds:
+      - npm --prefix frontend install
+
+  check:
+    desc: Run backend verification, frontend tests, and the frontend build
+    cmds:
+      - task: test:backend
+      - task: test:frontend
+      - task: build:frontend
+
+  test:backend:
+    desc: Run Maven verification
+    cmds:
+      - ./mvnw -B -ntp verify
+
+  test:frontend:
+    desc: Run the frontend tests
+    cmds:
+      - npm --prefix frontend test
+
+  test:postgres:
+    desc: Run backend integration tests against disposable PostgreSQL
+    cmds:
+      - bash scripts/test-records-postgres.sh
+
+  build:frontend:
+    desc: Build the frontend for production
+    cmds:
+      - npm --prefix frontend run build
+
+  docker:up:
+    desc: Build and start the full Docker Compose stack
+    cmds:
+      - docker compose up -d --build --wait
+
+  docker:down:
+    desc: Stop the Docker Compose stack and retain its volumes
+    cmds:
+      - docker compose down
+
+  docker:status:
+    desc: Show the Docker Compose service status
+    cmds:
+      - docker compose ps
+
+  docker:logs:
+    desc: Show the last 100 lines of backend container logs
+    cmds:
+      - docker compose logs --tail=100 app
