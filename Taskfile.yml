@@ -27,11 +27,19 @@ tasks:
       - npm --prefix frontend install
 
   check:
-    desc: Run backend verification, frontend tests, and the frontend build
+    desc: Run fast local verification (backend Maven verify, frontend tests, and frontend build)
     cmds:
       - task: test:backend
       - task: test:frontend
       - task: build:frontend
+
+  check:full:
+    desc: Run full CI-parity verification (backend, frontend, Python scripts, and Docker-backed Postgres tests)
+    cmds:
+      - task: check
+      - task: test:scripts
+      - task: test:postgres
+      - task: test:postgres:import
 
   test:backend:
     desc: Run Maven verification
@@ -43,10 +51,20 @@ tasks:
     cmds:
       - npm --prefix frontend test
 
+  test:scripts:
+    desc: Run Python unit tests for history scripts
+    cmds:
+      - python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
   test:postgres:
     desc: Run backend integration tests against disposable PostgreSQL
     cmds:
       - bash scripts/test-records-postgres.sh
+
+  test:postgres:import:
+    desc: Run history import integration tests against disposable PostgreSQL
+    cmds:
+      - bash scripts/test-import-rp-history-postgres.sh
 
   build:frontend:
     desc: Build the frontend for production
