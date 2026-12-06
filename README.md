@@ -10,9 +10,70 @@ Radio Paradise and its trademarks belong to their respective owners. Music metad
 
 Visit [Radio Paradise](https://radioparadise.com/) to listen to the original broadcasts.
 
-A Java 25 + Spring Boot application with a Vue 3 dashboard that continuously tracks songs on Radio Paradise's Main, Mellow, and Rock mixes, stores observed playback history, and exposes the data through a REST API.
+A continuous tracker and dashboard for Radio Paradise's Main, Mellow, and Rock mixes — storing observed playback history, unified song statistics, lyrics, and catalog links.
 
 **Live app:** [Radio Paradise Tracker](https://rparadise.138.2.168.194.sslip.io/)
+
+## Screenshots
+
+Captured from the live app on December 6, 2026. Songs and totals update continuously as collection runs.
+
+### Dashboard Overview
+
+Live channel cards for Main, Mellow, and Rock mixes, 30-day New Discoveries preview, archive statistics, channel and decade charts, Most Played rankings, and Songs by Decade.
+
+![Dashboard with live channel cards, New Discoveries, statistics, charts, and song lists](docs/screenshots/dashboard-overview.jpg)
+
+### Song Details
+
+Clicking any artwork or title opens song details with large cover art, listening statistics, duration, MusicBrainz-matched Spotify/YouTube Music links, and lyrics (Radio Paradise with LRCLIB fallback).
+
+![Song details modal with artwork, listening statistics, streaming links, and Radio Paradise lyrics](docs/screenshots/song-details.jpg)
+
+### Songs Library
+
+Unified cross-channel catalog combining matching artist/title/album entries with aggregated play counts and earliest/latest observed timestamps.
+
+![Unified Songs library with search, sorting, combined play counts, and pagination](docs/screenshots/songs-library.jpg)
+
+### New Discoveries
+
+Tracks first observed across any channel within the last 30 days, with full search, sorting, and pagination.
+
+![New Discoveries view showing songs first observed in the last 30 days](docs/screenshots/new-discoveries.jpg)
+
+### Records — All Tracks
+
+<details>
+<summary>Show searchable channel-specific tracks and listening statistics</summary>
+
+![Searchable tracks table with channel filters and sortable columns](docs/screenshots/records-tracks.jpg)
+
+</details>
+
+### Records — Playback History
+
+<details>
+<summary>Show observed playback events and timezone-aware date filters</summary>
+
+![Observed playback events with channel and timezone-aware date filters](docs/screenshots/records-history.jpg)
+
+</details>
+
+### Dashboard Mobile View
+
+<details>
+<summary>Show responsive mobile dashboard (390px viewport)</summary>
+
+<img src="docs/screenshots/dashboard-mobile.jpg" alt="Mobile dashboard with navigation and live channel cards" width="390">
+
+</details>
+
+## Tech Stack
+
+- **Backend:** Java 25, Spring Boot, Spring Data JPA, PostgreSQL, Lombok, Maven
+- **Frontend:** Vue 3, Vite, Chart.js
+- **Infrastructure & Observability:** Docker Compose, Caddy (automatic HTTPS), optional Prometheus, Grafana, and Loki
 
 ## Features
 
@@ -357,52 +418,6 @@ For local database inspection:
 ```bash
 docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
-
-## Screenshots
-
-Captured from the updated frontend on November 1, 2026, using the running API. Songs and totals change as collection continues.
-
-### Dashboard Overview
-
-![Dashboard with live channel cards, statistics, charts, and song lists](docs/screenshots/dashboard-overview.jpg)
-
-### Records — All Tracks
-
-<details>
-<summary>Show searchable tracks and listening statistics</summary>
-
-![Searchable tracks table with channel filters and sortable columns](docs/screenshots/records-tracks.jpg)
-
-</details>
-
-### Playback History
-
-<details>
-<summary>Show playback events and date filters</summary>
-
-![Observed playback events with channel and timezone-aware date filters](docs/screenshots/records-history.jpg)
-
-</details>
-
-### Song Details
-
-![Song details with artwork, listening statistics, and lyrics status](docs/screenshots/song-details.jpg)
-
-### Dashboard Mobile View
-
-<img src="docs/screenshots/dashboard-mobile.jpg" alt="Mobile dashboard with navigation and live channel cards" width="390">
-
-## Tech Stack
-
-- Java 25
-- Spring Boot
-- Spring Data JPA
-- PostgreSQL
-- Lombok
-- Maven
-- Vue 3
-- Vite
-- Chart.js
 
 ## License and third-party content
 
