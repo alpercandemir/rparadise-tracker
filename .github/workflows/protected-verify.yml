@@ -1,0 +1,74 @@
+name: Protected Verify
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  protected-verify:
+    name: protected-verify
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout PR merge commit
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record tested commit SHAs
+        run: |
+          BASE_SHA="$(git rev-parse "origin/${GITHUB_BASE_REF}")"
+          TESTED_SHA="$(git rev-parse HEAD)"
+          echo "PR Head SHA:     ${{ github.event.pull_request.head.sha }}"
+          echo "Base Branch SHA: ${BASE_SHA}"
+          echo "Tested Tree SHA: ${TESTED_SHA}"
+
+      - name: Overlay main-baseline protected tests unconditionally
+        run: |
+          BASE_REF="origin/${GITHUB_BASE_REF}"
+          BASELINE_PATHS=(
+            "src/test/java/com/radioparadise/tracker/service/PlaybackRecordingTest.java"
+            "src/test/java/com/radioparadise/tracker/service/SongServiceTest.java"
+            "src/test/java/com/radioparadise/tracker/service/SongDetailsServiceTest.java"
+            "src/test/java/com/radioparadise/tracker/service/ExpiringCacheTest.java"
+            "src/test/java/com/radioparadise/tracker/scheduler/SongTrackerMetricsTest.java"
+            "src/test/java/com/radioparadise/tracker/model/TrackRecordTimeTest.java"
+            "src/test/java/com/radioparadise/tracker/service/RecordsQueryTest.java"
+            "src/test/java/com/radioparadise/tracker/records"
+            "scripts/test-records-postgres.sh"
+            "scripts/test-import-rp-history-postgres.sh"
+            "scripts/test_archive_rp_history.py"
+            "scripts/test_import_rp_history.py"
+            "scripts/test_merge_rp_history.py"
+          )
+
+          for path in "${BASELINE_PATHS[@]}"; do
+            if git cat-file -e "${BASE_REF}:${path}" 2>/dev/null; then
+              rm -rf -- "${path}"
+              git checkout "${BASE_REF}" -- "${path}"
+              echo "Overlaid from ${BASE_REF}: ${path}"
+            else
+              echo "Skipping absent base path: ${path}"
+            fi
+          done
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Run Maven verification against main-baseline protected tests
+        run: ./mvnw -B -ntp verify
+
+      - name: Run disposable Postgres records and migration tests
+        run: bash scripts/test-records-postgres.sh
+
+      - name: Run Python script unit tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      - name: Run disposable Postgres history import tests
+        run: bash scripts/test-import-rp-history-postgres.sh

@@ -1,1 +1,16 @@
+# Default repository owner
 * @alpercandemir
+
+# Governance, CI/CD, and agent-routed instructions
+/.github/ @alpercandemir
+/AGENTS.md @alpercandemir
+/Taskfile.yml @alpercandemir
+/docs/architecture.md @alpercandemir
+/docs/java-coding-guidelines.md @alpercandemir
+/docs/records-api.md @alpercandemir
+
+# High-risk persistence, migrations, and deployment runtime
+/scripts/migrations/ @alpercandemir
+/compose*.yaml @alpercandemir
+/Dockerfile @alpercandemir
+/Caddyfile @alpercandemir
