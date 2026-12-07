@@ -1,6 +1,6 @@
 # Architecture, Boundaries & Risk Tiers
 
-Concise architectural map for Radio Paradise Tracker. For API query contracts see [docs/records-api.md](records-api.md); for operations and dashboards see [docs/observability.md](observability.md) and [docs/oracle-deployment.md](oracle-deployment.md).
+Concise architectural map for Radio Paradise Tracker. For API query contracts see [docs/records-api.md](records-api.md); for operations and dashboards see [docs/observability.md](observability.md).
 
 ## System Modules & Data Flow
 

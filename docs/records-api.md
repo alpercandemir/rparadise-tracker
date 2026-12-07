@@ -1,6 +1,6 @@
 # Records and playback history API
 
-Base URL: `https://rparadise.138.2.168.194.sslip.io`
+Base URL: `https://radio.example.com` (or `http://localhost:8080` locally)
 
 UI: `/#/records` (All Tracks), `/#/records?tab=plays` (Playback History).
 The channel-independent song library is at `/#/songs`.

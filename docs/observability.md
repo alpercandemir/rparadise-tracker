@@ -6,7 +6,7 @@ Sunucu/disk/çıkış trafiği toplamı Oracle Always Free sınırlarında tutul
 
 ## Grafana'ya erişim
 
-Grafana artık doğrudan HTTPS üzerinden açılır: [Grafana](https://rparadise.138.2.168.194.sslip.io/grafana/).
+Grafana artık doğrudan HTTPS üzerinden açılır: `https://radio.example.com/grafana/`.
 SSH tüneli gerekmez. Kullanıcı `admin`; mevcut parola sunucudaki `.env` dosyasının
 `GRAFANA_ADMIN_PASSWORD` alanında ve yerel `.env.observability-access` dosyasında bulunur.
 Bu dosyalar Git'e eklenmez. Giriş zorunludur; anonim erişim ve yeni kullanıcı kaydı kapalıdır.
@@ -14,9 +14,9 @@ Prometheus, Loki, exporter ve veritabanı portları internete açılmadı.
 
 Yeni ekranlar:
 
-- [API & Upstream](https://rparadise.138.2.168.194.sslip.io/grafana/d/radioparadise-api): dahili API endpoint/method/status, istek hızı, ortalama/p95/p99 süreler, RP REST çağrıları ve hataları.
-- [Oracle VM](https://rparadise.138.2.168.194.sslip.io/grafana/d/radioparadise-vm): CPU, load, RAM, swap, disk/inode, IOPS, gecikme, gerçek VM ağ arayüzü ve kaynak baskısı.
-- [Overview](https://rparadise.138.2.168.194.sslip.io/grafana/d/radioparadise-ops): mevcut genel durum ekranı.
+- **API & Upstream** (`/grafana/d/radioparadise-api`): dahili API endpoint/method/status, istek hızı, ortalama/p95/p99 süreler, RP REST çağrıları ve hataları.
+- **Host / VM** (`/grafana/d/radioparadise-vm`): CPU, load, RAM, swap, disk/inode, IOPS, gecikme, gerçek VM ağ arayüzü ve kaynak baskısı.
+- **Overview** (`/grafana/d/radioparadise-ops`): mevcut genel durum ekranı.
 
 RP metrikleri toplam çağrı istatistikleridir; tek tek istek gövdeleri veya trace saklanmaz.
 Transport hataları `CLIENT_ERROR`/`IO_ERROR` olarak görünür. HTTP200 sonucunda uygulama verisi bozuksa
@@ -28,7 +28,7 @@ Explore bölümünde Prometheus ile metrik, Loki ile log sorgulanabilir.
 
 ### Uygulama log ekranı
 
-[Application Logs](https://rparadise.138.2.168.194.sslip.io/grafana/d/radioparadise-logs)
+**Application Logs** (`/grafana/d/radioparadise-logs`)
 ekranını aç. `Log level` filtresinde INFO, WARN, ERROR veya All seç; `Search text`
 alanı büyük/küçük harfe duyarlı metin arar. Zaman aralığı sağ üsttedir. Panel
 10 saniyede bir yenilenir; her log paneli en fazla 2.000 kayıt getirir. Daha yoğun
@@ -69,8 +69,8 @@ oran sorguları bunu hesaba katar.
 ## Terminal üzerinden inceleme
 
 ```bash
-ssh -i ~/.ssh/id_ed25519 ubuntu@138.2.168.194
-cd /home/ubuntu/rparadise-tracker
+ssh <user>@<server-host>
+cd <app-dir>
 sudo docker compose -f compose.yaml -f compose.observability.yaml ps
 sudo docker stats --no-stream
 sudo docker compose logs --since=15m --tail=200 app postgres caddy
@@ -120,13 +120,13 @@ Kuralların davranışı `observability/prometheus/alerts.test.yml` ile test edi
 collector açılış toleransı, aynı şarkıda başarılı poll, düşük trafik gürültüsü
 ve sürekli HTTP hataları. Yeni kuralları devreye almadan önce bu testleri çalıştır.
 
-E-posta hedefi: `glanceappdev@gmail.com`. Gmail SMTP için iki adımlı doğrulama ve
+E-posta hedefi yapılandırılacak adres (ör. `alerts@example.com`). Gmail SMTP için iki adımlı doğrulama ve
 Google uygulama şifresi gerekir. Normal Google şifresini kullanma. Yerel
 `.secrets/smtp_password` dosyası ve sunucudaki karşılığı Git/build dışında tutulur.
 SMTP kurulumu ve gerçek gönderim testi tamamlanmadan e-posta bildirimi aktif
 olarak kabul edilmemelidir.
 
-Gönderimi etkinleştirmek için `glanceappdev@gmail.com` hesabında
+Gönderimi etkinleştirmek için ilgili Gmail hesabında
 [Google uygulama şifresi](https://myaccount.google.com/apppasswords) oluştur.
 İki adımlı doğrulama açık olmalıdır. Proje dizinindeki terminalde aşağıdaki komut
 şifreyi ekrana veya komut geçmişine yazmadan dosyaya kaydeder:
@@ -163,7 +163,7 @@ Güncellemelerde iki Compose dosyasını birlikte kullan:
 sudo docker compose -f compose.yaml -f compose.observability.yaml up -d --build --wait --wait-timeout 300
 ```
 
-İlk kurulum öncesi DB/config yedeği `/home/ubuntu/backups/pre-observability/`,
+İlk kurulum öncesi DB/config yedeği sunucudaki yedek dizininde,
 önceki uygulama image'ı `rparadise-tracker-app:pre-observability` olarak saklanır.
 Geri dönüşte önce sorunlu izleme servislerini durdur, ardından önceki uygulama
 image'ını açıkça seçen bir Compose override kullan. Veritabanı volume'ünü silme.

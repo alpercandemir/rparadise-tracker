@@ -4,7 +4,7 @@ Start with both files: `docker compose -f compose.yaml -f compose.observability.
 The overlay requires `GRAFANA_ADMIN_PASSWORD` and `PG_EXPORTER_PASSWORD` in the deployment `.env`.
 Create an empty regular `.secrets/smtp_password` file before startup; Docker must not create a directory at that path.
 
-Grafana is publicly available at https://rparadise.138.2.168.194.sslip.io/grafana/ through Caddy HTTPS.
+Grafana is exposed at `https://<your-domain>/grafana/` through Caddy HTTPS.
 Log in with the existing `admin` account and deployment password. Anonymous access and signup are disabled;
 production uses Secure, SameSite=Lax session cookies. No new public port is opened. Grafana's direct host
 port remains `127.0.0.1:3001` for internal health checks; normal browser access uses the HTTPS URL.
@@ -215,8 +215,7 @@ validation and runtime checks. The stack uses no paid or externally hosted telem
 
 ## Expansion rollout and rollback
 
-Before this rollout, the VM database, inputs and `.env` were backed up in a private directory recorded by
-`/home/ubuntu/rparadise-observability-last-backup`. The previous app image is tagged
+Before this rollout, the VM database, inputs and `.env` should be backed up in a private host backup directory. The previous app image can be tagged
 `rparadise-tracker-app:before-observability-expansion`. No credentials were rotated.
 
 To revert, restore `inputs.tgz` from that backup into the deployment directory, recreate Grafana/node-exporter/Caddy
