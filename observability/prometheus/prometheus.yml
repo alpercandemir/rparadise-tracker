@@ -37,9 +37,9 @@ scrape_configs:
       module: [https_2xx]
     static_configs:
       - targets:
-          - https://rparadise.138.2.168.194.sslip.io/
-          - https://rparadise.138.2.168.194.sslip.io/api/songs/recent
-          - https://rparadise.138.2.168.194.sslip.io/grafana/login
+          - https://radio.example.com/
+          - https://radio.example.com/api/songs/recent
+          - https://radio.example.com/grafana/login
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

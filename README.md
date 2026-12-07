@@ -12,8 +12,6 @@ Visit [Radio Paradise](https://radioparadise.com/) to listen to the original bro
 
 A continuous tracker and dashboard for Radio Paradise's Main, Mellow, and Rock mixes — storing observed playback history, unified song statistics, lyrics, and catalog links.
 
-**Live app:** [Radio Paradise Tracker](https://rparadise.138.2.168.194.sslip.io/)
-
 ## Screenshots
 
 Captured from the live app on December 6, 2026. Songs and totals update continuously as collection runs.
@@ -227,7 +225,7 @@ The image build runs backend unit tests and frontend checks; database integratio
 
 The latest persisted playback event per channel prevents a restart from counting the same ongoing play twice. Full replays during downtime cannot be inferred when the same track is still current after recovery.
 
-For the existing Oracle VM, GHCR image deployment, production approval, and rollback workflow, see the [deployment guide](docs/oracle-deployment.md). The optional monitoring stack and Grafana dashboards are covered in the [observability setup](observability/README.md) and [operations guide](docs/observability.md).
+Container images are built and published to GHCR on merges to `main`, and the `Deploy` workflow supports environment-approved deployments and SHA-based rollbacks. The optional monitoring stack and Grafana dashboards are covered in the [observability setup](observability/README.md) and [operations guide](docs/observability.md).
 
 ## API Endpoints
 
@@ -347,7 +345,7 @@ including previously accepted matches retained through an outage. It does not re
 query ambiguous or missing recordings every day. Old rows without sufficient RP metadata
 remain unresolved until that metadata becomes available; search buttons still work.
 
-On the Oracle host, `scripts/run-recording-backfill.sh /absolute/path/backfill.jar missing`
+On a Docker host, `scripts/run-recording-backfill.sh /absolute/path/backfill.jar missing`
 runs the maintenance JAR using the live application's Java runtime image, database
 environment, and Docker network. The live app is not replaced. Use `errors` for retries.
 `compose.recording-backfill.yaml` disables the web health check for the worker, which
@@ -355,28 +353,19 @@ has no HTTP listener.
 The script uses `flock` and one worker container to prevent overlap. Do not start another
 catalog worker on the same outbound IP while a pass is running.
 
-The production systemd units in `scripts/systemd/` run error retries daily at **04:00
-Europe/Istanbul**. `Persistent=true` catches a missed run after downtime. They expect the
-maintenance JAR at `/home/ubuntu/rparadise-maintenance/recording-backfill.jar` and the script
-in the deployed repository directory. After copying the units to `/etc/systemd/system/`:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now rparadise-recording-retry.timer
-sudo systemctl list-timers rparadise-recording-retry.timer
-sudo journalctl -u rparadise-recording-retry.service
-```
-
-The deployment workflow copies the healthy release's JAR into the maintenance directory
-and updates/enables the timer, keeping its schema and matching logic aligned with the app. The
-timer runs independently of the playback collector; catalog/network failures cannot stop
-collection. A failed maintenance run is visible in systemd/journald and the timer retries
-on the next daily run. Take a database backup before the initial schema update/backfill.
+Optional systemd unit templates in `scripts/systemd/` schedule error retries daily at **04:00
+Europe/Istanbul** (`Persistent=true` catches missed runs after downtime). Running
+`bash scripts/install-recording-retry.sh` from the deployment directory extracts the
+healthy container's JAR into the maintenance directory (`MAINTENANCE_DIR`, defaulting to
+`$HOME/rparadise-maintenance`), renders the service unit for the current user and path,
+and enables the timer. The timer runs independently of the playback collector so
+catalog/network failures cannot stop collection; failed runs are visible in journald and
+retried on the next daily run. Take a database backup before the initial schema
+update/backfill.
 
 ## Development guidelines and checks
 
-Java changes follow the repository's [coding guidelines](AGENTS.md), adapted from
-the chatty-bot backend rules. Keep existing API behavior, transaction boundaries,
+Java changes follow the repository's [coding guidelines](AGENTS.md). Keep existing API behavior, transaction boundaries,
 cache semantics, and collector metrics intact when refactoring.
 
 Run the backend checks with Java 25:

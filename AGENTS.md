@@ -11,7 +11,7 @@ Continuous tracker and dashboard for Radio Paradise's Main, Mellow, and Rock mix
 | API & query contracts | `src/main/java/.../controller/` | [docs/records-api.md](docs/records-api.md), [docs/database-index-review.md](docs/database-index-review.md) |
 | History scripts & migrations | `scripts/`, `scripts/migrations/` | [docs/architecture.md](docs/architecture.md) |
 | Observability & runbooks | `observability/`, `compose.observability.yaml` | [docs/observability.md](docs/observability.md), [observability/README.md](observability/README.md) |
-| Deployment & CI | `.github/workflows/`, `compose*.yaml`, `Dockerfile` | [docs/oracle-deployment.md](docs/oracle-deployment.md) |
+| Deployment & CI | `.github/workflows/`, `compose*.yaml`, `Dockerfile` | [README.md — Deploy to a server](README.md#deploy-to-a-server) |
 | Overview & setup | `README.md`, `Taskfile.yml` | [README.md](README.md) |
 
 ## Standard Verification Commands

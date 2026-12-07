@@ -1,7 +1,5 @@
 # Java Coding Agent Guidelines
 
-Adapted from [chatty-bot backend rules](https://github.com/alpercandemir/chatty-bot/blob/main/backend/AGENTS.md).
-
 These instructions apply to Java code written, modified, or reviewed in this repository.
 The goal is code that another engineer can understand and safely change without
 having to reconstruct the author's reasoning.

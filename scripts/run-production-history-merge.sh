@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run on the Oracle host after the reviewed image is healthy. The SQL is the
+# Run on the production host after the reviewed image is healthy. The SQL is the
 # same atomic merge used locally; stop every application writer before taking locks.
 if [ "$#" -ne 2 ] || [[ ! "$2" =~ ^[0-9a-f]{40}$ ]]; then
   echo 'Usage: run-production-history-merge.sh /absolute/run-directory deployed-commit-sha' >&2
@@ -9,13 +9,14 @@ if [ "$#" -ne 2 ] || [[ ! "$2" =~ ^[0-9a-f]{40}$ ]]; then
 fi
 run_dir=$1
 expected_sha=$2
+maintenance_root="${HISTORY_MAINTENANCE_DIR:-$HOME/rparadise-history-import}"
 case "$run_dir" in
-  /home/ubuntu/rparadise-history-import-20261112/real-table-*) ;;
+  "$maintenance_root"/real-table-*) ;;
   *) echo 'Use a dedicated real-table rollout directory under the history maintenance directory.' >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
 install -d -m 700 "$run_dir"
-exec 9>/home/ubuntu/rparadise-history-import-20261112/real-table-merge.lock
+exec 9>"$maintenance_root/real-table-merge.lock"
 flock -n 9
 if [ -e "$run_dir/before-public.dump" ]; then
   echo 'Run directory already has a snapshot; use a new run directory.' >&2

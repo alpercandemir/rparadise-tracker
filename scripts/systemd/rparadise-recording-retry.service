@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=ubuntu
-WorkingDirectory=/home/ubuntu/rparadise-tracker
-ExecStart=/bin/bash /home/ubuntu/rparadise-tracker/scripts/run-recording-backfill.sh /home/ubuntu/rparadise-maintenance/recording-backfill.jar errors
+User=__APP_USER__
+WorkingDirectory=__APP_DIR__
+ExecStart=/bin/bash __APP_DIR__/scripts/run-recording-backfill.sh __MAINTENANCE_DIR__/recording-backfill.jar errors
 TimeoutStartSec=6h
 TimeoutStopSec=45s
