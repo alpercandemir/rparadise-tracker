@@ -16,6 +16,7 @@ Concise architectural map for Radio Paradise Tracker. For API query contracts se
    - `ExpiringCache` provides bounded-capacity, TTL-expiring, coalesced JVM caches.
 3. **HTTP API (`controller/`, `dto/`, `logging/`)**
    - `SongController`, `RecordsController`, and `ApiExceptionHandler` serve DTO snapshots with `Cache-Control: no-store`.
+   - `IndexPageCacheConfig` serves `/` and `/index.html` with `Cache-Control: no-cache`, so browsers pick up a new build's hashed assets right after a deploy.
    - `RequestLoggingFilter` emits structured HTTP access logs ingested by Alloy → Loki.
 4. **Frontend (`frontend/src/`)**
    - Vue 3 + Vite SPA (`App.vue`, `components/`, `services/`).
