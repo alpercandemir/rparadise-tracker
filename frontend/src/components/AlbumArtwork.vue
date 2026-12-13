@@ -15,7 +15,8 @@ watch(() => props.src, () => { failed.value = false })
 </script>
 
 <style scoped>
-.artwork { display: block; flex-shrink: 0; aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: #edeaf5; }
+/* Dark pages override the --artwork-* variables; light cards keep these defaults. */
+.artwork { display: block; flex-shrink: 0; aspect-ratio: 1; overflow: hidden; border-radius: var(--artwork-radius, 10px); background: var(--artwork-bg, #edeaf5); }
 img, .artwork-fallback { display: block; width: 100%; height: 100%; object-fit: cover; }
-.artwork-fallback { display: grid; place-items: center; color: #62528c; font-size: 2rem; background: linear-gradient(135deg, #edeaf5, #dce6f0); }
+.artwork-fallback { display: grid; place-items: center; color: var(--artwork-fallback-ink, #62528c); font-size: 2rem; background: var(--artwork-fallback-bg, linear-gradient(135deg, #edeaf5, #dce6f0)); }
 </style>

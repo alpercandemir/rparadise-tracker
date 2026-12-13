@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import axios from 'axios'
 import { execFileSync } from 'node:child_process'
-import { parseRecordsHash, recordsHash, updateRecordsState, formatRecordTime, pageRange } from './records.js'
+import { parseRecordsHash, recordsHash, updateRecordsState, formatRecordTime, formatRecordParts, formatPlayInterval, pageRange } from './records.js'
 import { radioParadiseAPI } from './api.js'
 
 test('songs URL preserves browsing state and excludes channel and history filters', () => {
@@ -98,6 +98,23 @@ test('empty and final pages have honest ranges', () => {
     assert.equal(pageRange({ page: 0, size: 25, totalElements: 0, items: [] }), '0 of 0')
     assert.equal(pageRange({ page: 2, size: 25, totalElements: 53, items: [{}, {}, {}] }), '51–53 of 53')
     assert.equal(pageRange({ page: 9, size: 25, totalElements: 53, items: [] }), '0 of 53')
+    assert.equal(pageRange({ page: 40, size: 25, totalElements: 1329814, items: [{}, {}] }), '1,001–1,002 of 1,329,814')
+})
+
+test('table times split into a local time and date', () => {
+    assert.deepEqual(formatRecordParts('2026-10-31T21:05:07Z', 'Europe/Istanbul'), { time: '00:05:07', date: '01 Nov 2026' })
+    assert.deepEqual(formatRecordParts('2026-10-31T21:05:07Z', 'America/New_York'), { time: '17:05:07', date: '31 Oct 2026' })
+    assert.equal(formatRecordParts(null), null)
+    assert.equal(formatRecordParts('not-a-date'), null)
+})
+
+test('play interval averages the gaps between first and last play', () => {
+    assert.equal(formatPlayInterval('2026-06-02T10:00:00Z', '2026-12-13T14:40:00Z', 61), 'every 3.2 days')
+    assert.equal(formatPlayInterval('2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z', 3), 'every 12 hours')
+    assert.equal(formatPlayInterval('2025-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 2), 'every 365 days')
+    assert.equal(formatPlayInterval('2026-12-01T00:00:00Z', '2026-12-01T00:30:00Z', 4), 'more than once an hour')
+    assert.equal(formatPlayInterval('2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', 1), null)
+    assert.equal(formatPlayInterval(null, '2026-12-01T00:00:00Z', 5), null)
 })
 
 test('API requests the right paginated endpoint and passes cancellation and filters', async () => {

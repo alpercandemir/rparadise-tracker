@@ -1,18 +1,18 @@
 <template>
-  <section class="discoveries card" aria-labelledby="discoveries-title" :aria-busy="loading">
-    <div class="heading">
-      <div>
-        <p class="eyebrow">FRESH FINDS · LAST 30 DAYS</p>
-        <h2 id="discoveries-title">New Discoveries <span v-if="!loading && !error" class="count">{{ page.totalElements.toLocaleString() }}</span></h2>
-        <p class="description">First heard by this tracker. A little more music to explore.</p>
-      </div>
-      <a :href="discoveriesLink">View all discoveries <span aria-hidden="true">→</span></a>
+  <section class="fresh" aria-labelledby="discoveries-title" :aria-busy="loading">
+    <div class="intro">
+      <p class="kicker">New to the archive · last 30 days</p>
+      <h2 id="discoveries-title">
+        <span class="count">{{ loading || error ? '—' : page.totalElements.toLocaleString() }}</span>
+        <span class="caption">songs this tracker heard for the very first time.</span>
+      </h2>
+      <a :href="discoveriesLink">All discoveries, newest first <span aria-hidden="true">→</span></a>
     </div>
 
     <p v-if="loading" class="message" role="status">Finding your latest discoveries…</p>
     <div v-else-if="error" class="message" role="alert">
       <p>Could not load new discoveries.</p>
-      <button class="retry" @click="loadDiscoveries">Try again</button>
+      <button type="button" class="retry" @click="loadDiscoveries">Try again</button>
     </div>
     <div v-else-if="!page.items.length" class="message">
       <h3>No new discoveries yet</h3>
@@ -20,15 +20,14 @@
     </div>
     <ul v-else class="discovery-grid">
       <li v-for="song in page.items.slice(0, 6)" :key="song.id">
-        <button class="discovery" :aria-label="`View details for ${song.title} by ${song.artist}`" @click="$emit('select-song', song)">
-          <AlbumArtwork :src="song.coverUrl" :album="song.album" loading="lazy" />
+        <button type="button" class="discovery" :aria-label="`View details for ${song.title} by ${song.artist}`" @click="$emit('select-song', song)">
+          <AlbumArtwork :src="song.coverUrl" :album="song.album" class="cover" loading="lazy" />
           <span class="song-title">{{ song.title }}</span>
           <span class="artist">{{ song.artist }}</span>
-          <span class="discovered">Discovered <time :datetime="song.firstPlayed" :title="formatRecordTime(song.firstPlayed)">{{ discoveryDate(song.firstPlayed) }}</time></span>
+          <time class="discovered" :datetime="song.firstPlayed" :title="formatRecordTime(song.firstPlayed)">{{ discoveryDate(song.firstPlayed) }}</time>
         </button>
       </li>
     </ul>
-    <p class="footnote">New to the archive · All channels combined · Newest discoveries first</p>
   </section>
 </template>
 
@@ -37,14 +36,15 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AlbumArtwork from './AlbumArtwork.vue'
 import { radioParadiseAPI } from '../services/api.js'
 import { formatRecordTime } from '../services/records.js'
+import { formatClock } from '../services/onAir.js'
 
 defineEmits(['select-song'])
 const discoveriesLink = '#/songs?discovery=30d&sort=firstPlayed&direction=desc'
 const page = ref({ items: [], totalElements: 0 })
 const loading = ref(true)
 const error = ref(false)
-const dateFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
-const discoveryDate = value => dateFormatter.format(new Date(value))
+const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' })
+const discoveryDate = value => `${dateFormatter.format(new Date(value))} · ${formatClock(value)}`
 let controller
 
 async function loadDiscoveries() {
@@ -70,24 +70,26 @@ onBeforeUnmount(() => controller?.abort())
 </script>
 
 <style scoped>
-.discoveries { background: linear-gradient(135deg, #f3f0fc, #fff 60%); }
-.heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.4rem; }
-.eyebrow { color: var(--primary); font-size: .7rem; font-weight: 700; letter-spacing: .13em; margin-bottom: .35rem; }
-h2 { display: flex; align-items: center; gap: .6rem; font-size: 1.3rem; letter-spacing: -.02em; }
-.count { background: #e6e0f6; color: var(--primary); border-radius: 20px; padding: .1rem .6rem; font-size: .8rem; letter-spacing: 0; }
-.description { color: var(--text-secondary); font-size: .9rem; margin-top: .35rem; }
-.heading a { font-size: .85rem; font-weight: 600; padding: .5rem 0; }
-.discovery-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.1rem; list-style: none; }
-.discovery { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; color: var(--text-primary); }
-.discovery .artwork { width: 100%; margin-bottom: .75rem; }
-.song-title { font-size: .95rem; font-weight: 650; overflow-wrap: anywhere; }
-.discovery:hover .song-title { color: var(--primary); text-decoration: underline; }
-.artist { font-size: .85rem; color: var(--text-secondary); overflow-wrap: anywhere; margin: .15rem 0 .5rem; }
-.discovered { margin-top: auto; font-size: .75rem; color: var(--primary); }
-.footnote { margin-top: 1.3rem; padding-top: 1rem; border-top: 1px solid #e3dff0; color: var(--text-secondary); font-size: .75rem; }
-.message { padding: 2rem 0; text-align: center; color: var(--text-secondary); }
-.message h3 { font-size: 1rem; margin-bottom: .4rem; }
-.retry { padding: .5rem 1rem; margin-top: .75rem; border: 1px solid var(--primary); border-radius: 8px; background: white; color: var(--primary); cursor: pointer; }
-@media (max-width: 1000px) { .discovery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 540px) { .discovery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; } .discoveries { padding: 1.1rem; } }
+.fresh { display: flex; flex-wrap: wrap; gap: 40px 56px; padding: 112px 0 96px; border-bottom: 1px solid var(--line); }
+.intro { flex: 1 1 260px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+h2 { display: flex; flex-direction: column; gap: 16px; font-weight: 400; }
+.count { font-family: var(--font-display); font-stretch: 72%; font-weight: 800; font-size: clamp(112px, 13vw, 168px); line-height: .82; letter-spacing: -.02em; }
+.caption { max-width: 300px; font-size: 20px; line-height: 1.4; }
+.intro a { padding: 12px 0; font-weight: 500; text-decoration: none; }
+.intro a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.discovery-grid { flex: 999 1 640px; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 32px 20px; list-style: none; }
+.discovery { display: flex; flex-direction: column; gap: 3px; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.cover { width: 100%; margin-bottom: 7px; transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
+.discovery:hover .cover { transform: scale(1.02); }
+.discovery:hover .song-title { text-decoration: underline; text-underline-offset: 4px; }
+.song-title { font-size: 15px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.artist { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.discovered { margin-top: auto; padding-top: 4px; font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.message { flex: 999 1 640px; padding: 2rem 0; color: var(--muted); }
+.message h3 { font-size: 1rem; margin-bottom: .4rem; color: var(--ink); }
+.retry { min-height: 44px; padding: 0 16px; margin-top: .75rem; border: 1px solid var(--line-strong); background: none; color: var(--ink); cursor: pointer; }
+@media (max-width: 640px) {
+  .fresh { padding: 72px 0 64px; }
+  .discovery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
+}
 </style>

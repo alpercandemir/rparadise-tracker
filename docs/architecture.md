@@ -18,7 +18,7 @@ Concise architectural map for Radio Paradise Tracker. For API query contracts se
    - `SongController`, `RecordsController`, and `ApiExceptionHandler` serve DTO snapshots with `Cache-Control: no-store`.
    - `RequestLoggingFilter` emits structured HTTP access logs ingested by Alloy → Loki.
 4. **Frontend (`frontend/src/`)**
-   - Vue 3 + Vite + Chart.js SPA (`App.vue`, `components/`, `services/`).
+   - Vue 3 + Vite SPA (`App.vue`, `components/`, `services/`).
    - Calls `/api/*`, sends browser `timeZone` on history queries, and preserves filters/sorting/pagination in URL hash state.
 5. **History Scripts & SQL Migrations (`scripts/`, `scripts/migrations/`)**
    - Python 3 utilities (`archive-rp-history.py`, `import-rp-history.py`, `merge-rp-history.py`) for archiving and importing historical broadcasts (`timeSource = broadcast` vs `observed`).
