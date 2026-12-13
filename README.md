@@ -267,13 +267,16 @@ The collector polls RP’s richer `/api/nowplaying_list_v2022?mode=wip-channel` 
 including empty/error results to avoid retry storms. Dashboard lists cache seven response
 variants; unified song, track, and playback pages each cache at most 128 validated queries. Cached values
 are DTO snapshots, and concurrent cache misses share a load. Caches expire 30 seconds after
-loading and reset on application restart. HTTP responses use `Cache-Control: no-store` so
-browser/CDN caching does not add another TTL. Polling, server TTLs, and browser polling can
+loading and reset on application restart. API responses use `Cache-Control: no-store` so
+browser/CDN caching does not add another TTL. The app page itself (`/` and `/index.html`) uses
+`Cache-Control: no-cache`, so browsers check for a new build on every visit and pick up a
+deploy without a manual reload. Polling, server TTLs, and browser polling can
 add delay; these are interval settings, not a guarantee of exactly 30 seconds end to end.
 
-Only the three live cards refresh every 30 seconds. Browsing lists, charts, record filters,
-scroll position, focus, and the selected modal stay stable. Hidden browser tabs skip polling.
-Lists/charts reload on returning from Songs or Records; both archive pages have an explicit Refresh button.
+On air refreshes only the current songs every 30 seconds and reloads a mix's 45-minute log
+when its song changes. Lists, charts, record filters, scroll position, focus, and the open song
+window stay stable. Hidden browser tabs skip polling. On air reloads on returning from Songs or
+Records; both archive pages have an explicit Refresh button.
 
 Opening a song fetches RP’s own `/siteapi.php?file=music::song&song_id=...` endpoint,
 with a 2-second connection timeout and 4-second read timeout. RP song IDs and duration
