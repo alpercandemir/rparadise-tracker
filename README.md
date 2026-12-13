@@ -14,23 +14,23 @@ A continuous tracker and dashboard for Radio Paradise's Main, Mellow, and Rock m
 
 ## Screenshots
 
-Captured from the live app on December 6, 2026. Songs and totals update continuously as collection runs.
+Captured from the live app on December 13, 2026. Songs and totals update continuously as collection runs.
 
-### Dashboard Overview
+### On air
 
-Live channel cards for Main, Mellow, and Rock mixes, 30-day New Discoveries preview, archive statistics, channel and decade charts, Most Played rankings, and Songs by Decade.
+What each mix is playing now is the page headline. Below it the Main, Mellow, and Rock mixes run side by side on one 45-minute time axis, each play as tall as it ran, so you can read across to see what every mix played at the same moment. Then the 30-day New Discoveries preview, the all-time Most Played chart with a sentence explaining it, and archive totals by mix and by decade.
 
-![Dashboard with live channel cards, New Discoveries, statistics, charts, and song lists](docs/screenshots/dashboard-overview.jpg)
+![On air page with the current titles as the headline, three mixes on a shared timeline, New Discoveries, Most Played, and archive totals](docs/screenshots/dashboard-overview.jpg)
 
 ### Song Details
 
-Clicking any artwork or title opens song details with large cover art, listening statistics, duration, MusicBrainz-matched Spotify/YouTube Music links, and lyrics (Radio Paradise with LRCLIB fallback).
+Clicking any artwork or title opens song details with large cover art, listening statistics, how often the song comes round, duration, MusicBrainz-matched Spotify/YouTube Music links, and lyrics (Radio Paradise with LRCLIB fallback).
 
-![Song details modal with artwork, listening statistics, streaming links, and Radio Paradise lyrics](docs/screenshots/song-details.jpg)
+![Song details with large artwork, plays, first and last heard, streaming links, and lyrics](docs/screenshots/song-details.jpg)
 
 ### Songs Library
 
-Unified cross-channel catalog combining matching artist/title/album entries with aggregated play counts and earliest/latest observed timestamps.
+Unified cross-channel catalog combining matching artist/title/album entries with aggregated play counts and first/last heard times.
 
 ![Unified Songs library with search, sorting, combined play counts, and pagination](docs/screenshots/songs-library.jpg)
 
@@ -58,19 +58,28 @@ Tracks first observed across any channel within the last 30 days, with full sear
 
 </details>
 
-### Dashboard Mobile View
+### On air on a phone
 
 <details>
-<summary>Show responsive mobile dashboard (390px viewport)</summary>
+<summary>Show On air at a 390px viewport, with the Main / Mellow / Rock switcher</summary>
 
-<img src="docs/screenshots/dashboard-mobile.jpg" alt="Mobile dashboard with navigation and live channel cards" width="390">
+<img src="docs/screenshots/dashboard-mobile.jpg" alt="On air on a phone: the headline, the mix switcher, the current Main Mix song and its timeline" width="390">
 
 </details>
+
+## Design
+
+The interface reads like a printed programme guide rather than a dashboard of cards:
+
+- One dark ground (`#12110f`) with warm off-white ink, hairline rules instead of boxes, and square album covers.
+- Archivo, condensed through its width axis, for headlines and big numbers; JetBrains Mono for times, counts, and small labels. Both fonts ship with the app, so pages make no external font requests.
+- Each mix keeps one colour everywhere: Main lavender, Mellow teal, Rock pink.
+- Every page shares the same header, footer, and table style: On air, Songs, Records, and song details.
 
 ## Tech Stack
 
 - **Backend:** Java 25, Spring Boot, Spring Data JPA, PostgreSQL, Lombok, Maven
-- **Frontend:** Vue 3, Vite, Chart.js
+- **Frontend:** Vue 3, Vite
 - **Infrastructure & Observability:** Docker Compose, Caddy (automatic HTTPS), optional Prometheus, Grafana, and Loki
 
 ## Features
@@ -80,13 +89,13 @@ Tracks first observed across any channel within the last 30 days, with full sear
 - Tracks per-song play counts and last played timestamps
 - Persists playback events and a per-channel checkpoint so an ongoing play is not counted again after a restart
 - Exposes browsing endpoints for all, recent, most-played, and channel-filtered songs
-- Includes a responsive Vue dashboard with live channel cards, channel distribution, most-played tracks, and songs by decade
+- Includes a responsive On air page: the three mixes side by side on one time axis, new discoveries, most-played tracks, and archive totals by mix and decade
 - Provides a Records page with searchable, sortable, paginated tracks and playback history, plus channel and history date filters
 - Displays timestamps and interprets history date filters in the browser's timezone
-- Opens song details from live cards, lists, charts, tracks, and playback history, with large artwork,
+- Opens song details from the On air headline, covers and logs, lists, charts, tracks, and playback history, with large artwork,
   listening statistics, and Radio Paradise lyrics with LRCLIB as a fallback
 - Uses bounded JVM caches for RP reads and internal list/page responses (30-second TTL)
-- Uses system typography, accessible channel colors, keyboard-accessible track rankings and decade controls, and artwork placeholders for unavailable covers
+- Uses bundled Archivo and JetBrains Mono fonts (no external font requests), accessible channel colors, keyboard-accessible track rankings and decade controls, and artwork placeholders for unavailable covers
 - Offers an optional Grafana, Prometheus, and Loki stack for metrics and logs
 
 ## Architecture
@@ -97,19 +106,19 @@ Tracks first observed across any channel within the last 30 days, with full sear
   - Persistence via Spring Data JPA + PostgreSQL
   - Transactional song statistics and playback events with restart-safe deduplication
 - **Frontend:** Vue 3 + Vite (`frontend`)
-  - Live dashboard cards for each channel
-  - Most-played ranking, channel distribution, and decade charts
+  - On air: the three channels on a shared 45-minute time axis
+  - Most-played ranking, tracks by mix, and decade columns
   - Filterable song list
   - Records tables and song-details modal
 
 ## Explore the app
 
-- **Dashboard** (`/#/`): see the latest observed song for each channel. Decade track lists use the 500 most recently played channel tracks. Total Tracks, channel/decade chart counts, and Most Played cover the full archive.
+- **On air** (`/#/`): see what each channel is playing and what it played in the last 45 minutes, side by side on one time axis. Decade track lists use the 500 most recently played channel tracks. Total tracks, plays, mix/decade counts, and Most Played cover the full archive.
 - **Songs** (`/#/songs`): browse all songs independently of channels. Matching artist/title/album entries appear once, with combined play counts and earliest/latest observed times. Search, sort, and paginate the full library; different albums remain separate.
-- **New Discoveries**: the dashboard previews the six newest songs first observed in the last 30 days. “View all discoveries” opens `/#/songs?discovery=30d`, with search, sorting, and pagination. Discovery uses the earliest tracked play across channels, not the release date; a later appearance on another channel does not make an old song new again.
+- **New Discoveries**: On air previews the six newest songs first observed in the last 30 days. “View all discoveries” opens `/#/songs?discovery=30d`, with search, sorting, and pagination. Discovery uses the earliest tracked play across channels, not the release date; a later appearance on another channel does not make an old song new again.
 - **Records → All Tracks** (`/#/records`): search by track, artist, or album; filter by channel; sort columns; and choose 25, 50, or 100 rows per page.
 - **Records → Playback History** (`/#/records?tab=plays`): browse individual observed plays and filter by calendar dates in your timezone. Filters, sorting, and pagination are preserved in the URL.
-- **Song details**: select artwork or a title to see larger artwork, listening statistics, duration, and available lyrics from Radio Paradise or LRCLIB. Songs retains combined statistics; Records and dashboard tracks show channel-specific statistics.
+- **Song details**: select artwork or a title to see larger artwork, listening statistics, duration, and available lyrics from Radio Paradise or LRCLIB. Songs retains combined statistics; Records and On air tracks show channel-specific statistics.
 
 History records when the tracker first observed a play, within its polling interval. Earlier broadcasts are not reconstructed, and downtime can leave gaps. See the [Records API guide](docs/records-api.md) for query parameters and storage details.
 

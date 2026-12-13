@@ -1,43 +1,43 @@
 <template>
   <Teleport to="body">
-    <dialog ref="dialog" class="song-dialog" aria-labelledby="song-detail-title"
+    <dialog ref="dialog" class="song-dialog" aria-labelledby="song-detail-title" :style="{ '--tone': tone }"
       @cancel.prevent="$emit('close')" @click="onBackdropClick">
-      <div class="detail-header">
-        <span class="eyebrow">SONG DETAILS</span>
-        <button class="close-button" autofocus aria-label="Close song details" @click="$emit('close')">✕</button>
+      <div class="detail-bar">
+        <p class="kicker">Song details</p>
+        <button type="button" class="close-button" autofocus aria-label="Close song details" @click="$emit('close')">Close <span aria-hidden="true">✕</span></button>
       </div>
       <div class="detail-scroll">
-        <div class="detail-overview">
+        <div class="overview">
           <AlbumArtwork :src="track.coverUrl" :album="track.album" class="large-cover" />
-          <div class="detail-facts">
-            <p class="channel">{{ isUnified ? 'All channels · combined statistics' : CHANNELS[track.channel]?.name || track.channel }}</p>
+          <div class="summary">
+            <p class="mix-line"><span v-if="!isUnified" class="live-dot" aria-hidden="true"></span>{{ isUnified ? 'All three mixes · combined statistics' : CHANNELS[track.channel]?.name || track.channel }}</p>
             <h2 id="song-detail-title">{{ track.title }}</h2>
             <p class="artist">{{ track.artist }}</p>
-            <p class="album">{{ track.album }}<span v-if="track.year"> · {{ track.year }}</span></p>
-            <dl>
-              <div v-if="details?.durationSeconds"><dt>Duration</dt><dd>{{ duration(details.durationSeconds) }}</dd></div>
-              <div><dt>Tracked plays</dt><dd>{{ track.playCount ?? '—' }}</dd></div>
-              <div><dt>First played</dt><dd>{{ localTime(track.firstPlayed) }}</dd></div>
-              <div><dt>Last played</dt><dd>{{ localTime(track.lastPlayed) }}</dd></div>
+            <p class="album">{{ [track.album, track.year, details?.durationSeconds ? duration(details.durationSeconds) : null].filter(Boolean).join(' · ') }}</p>
+            <dl class="facts">
+              <div><dt>Plays</dt><dd>{{ track.playCount?.toLocaleString('en-US') ?? '—' }}</dd></div>
+              <div><dt>First heard</dt><dd><time :datetime="track.firstPlayed" :title="localTime(track.firstPlayed)">{{ heard(track.firstPlayed) }}</time></dd></div>
+              <div><dt>Last heard</dt><dd><time :datetime="track.lastPlayed" :title="localTime(track.lastPlayed)">{{ heard(track.lastPlayed) }}</time></dd></div>
+              <div v-if="interval"><dt>Comes round</dt><dd>{{ interval }}</dd></div>
             </dl>
             <nav class="listening-links" aria-label="Find this recording on music services">
-              <a v-for="link in links" :key="link.provider" :href="link.url" :aria-label="link.label"
-                :title="link.label" :target="link.target" rel="noopener noreferrer">
-                <img :src="serviceIcons[link.provider]" alt="" aria-hidden="true" />
+              <a v-for="link in links" :key="link.provider" :href="link.url" :target="link.target" rel="noopener noreferrer">
+                <img :src="serviceIcons[link.provider]" alt="" aria-hidden="true" />{{ link.label }}
               </a>
             </nav>
-            <p v-if="details?.recordingLinks?.isrc" class="recording-isrc">ISRC: {{ details.recordingLinks.isrc }}</p>
+            <p v-if="details?.recordingLinks?.isrc" class="recording-isrc">ISRC {{ details.recordingLinks.isrc }}</p>
           </div>
         </div>
         <section class="lyrics-section" aria-labelledby="lyrics-title" :aria-busy="loading">
-          <div class="lyrics-heading"><h3 id="lyrics-title">Lyrics</h3>
-            <a v-if="lyricSource && (details?.lyrics || details?.lyricsStatus === 'instrumental')" :href="lyricSource.url" target="_blank" rel="noopener noreferrer">Source: {{ lyricSource.label }} ↗</a>
+          <div class="lyrics-heading">
+            <h3 id="lyrics-title">Lyrics</h3>
+            <a v-if="lyricSource && (details?.lyrics || details?.lyricsStatus === 'instrumental')" :href="lyricSource.url" target="_blank" rel="noopener noreferrer">Source: {{ lyricSource.label }} <span aria-hidden="true">↗</span></a>
           </div>
           <p v-if="loading" class="status" role="status">Finding song details…</p>
           <div v-else-if="error" class="status" role="alert">
-            <p>{{ error }}</p><button class="retry-button" @click="loadDetails">Try again</button>
+            <p>{{ error }}</p><button type="button" class="retry-button" @click="loadDetails">Try again</button>
           </div>
-          <p v-else-if="details?.lyricsStatus === 'instrumental'" class="status">Instrumental — no lyrics.</p>
+          <p v-else-if="details?.lyricsStatus === 'instrumental'" class="status">Instrumental, no lyrics.</p>
           <p v-else-if="details?.lyrics" class="lyrics">{{ details.lyrics }}</p>
           <p v-else-if="details?.lyricsStatus === 'unavailable'" class="status">Lyrics are temporarily unavailable. We’ll try again later.</p>
           <p v-else class="status">No lyrics found for this recording yet.</p>
@@ -51,7 +51,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AlbumArtwork from './AlbumArtwork.vue'
 import { CHANNELS, radioParadiseAPI } from '../services/api.js'
-import { formatRecordTime } from '../services/records.js'
+import { formatPlayInterval, formatRecordTime } from '../services/records.js'
+import { formatClock, formatShortDate } from '../services/onAir.js'
 import { listeningLinks } from '../services/listeningLinks.js'
 import spotifyIcon from '../assets/spotify.svg'
 import youtubeMusicIcon from '../assets/youtube-music.svg'
@@ -79,6 +80,9 @@ const error = ref('')
 let controller
 let previousOverflow
 const localTime = value => value ? formatRecordTime(value) : '—'
+const heard = value => value ? `${formatShortDate(value)} · ${formatClock(value)}` : '—'
+const tone = computed(() => isUnified.value ? undefined : CHANNELS[track.value.channel]?.tone)
+const interval = computed(() => formatPlayInterval(track.value.firstPlayed, track.value.lastPlayed, track.value.playCount))
 const duration = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
 async function loadDetails() {
@@ -113,38 +117,42 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.song-dialog { position: fixed; margin: auto; width: min(860px, calc(100% - 2rem)); max-height: 90dvh; padding: 0; border: 0; border-radius: 20px; color: var(--text-primary); background: #fff; box-shadow: 0 24px 90px #0005; }
-.song-dialog::backdrop { background: #12152bb3; backdrop-filter: blur(5px); }
-.detail-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; border-bottom: 1px solid #edf2f7; }
-.eyebrow { color: var(--primary); font-size: .75rem; font-weight: 700; letter-spacing: .12em; }
-.close-button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #f0f2fa; color: #4a5568; cursor: pointer; font-size: 1.2rem; }
-.detail-scroll { overflow-y: auto; max-height: calc(90dvh - 73px); padding: 1.5rem; overscroll-behavior: contain; }
-.detail-overview { display: grid; grid-template-columns: minmax(200px, 320px) 1fr; gap: 1.75rem; align-items: start; }
-.large-cover { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; box-shadow: 0 8px 28px #1a1a2e26; }
-.channel { font-size: .8rem; color: var(--primary); font-weight: 700; margin-bottom: .6rem; }
-h2 { font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; }
-.artist { font-size: 1.15rem; margin-top: .6rem; }
-.album { color: var(--text-secondary); margin-top: .5rem; line-height: 1.5; }
-dl { margin-top: 1.5rem; display: grid; gap: .8rem; }
-dl div { display: grid; grid-template-columns: 110px 1fr; gap: .75rem; font-size: .85rem; }
-dt { color: var(--text-secondary); } dd { margin: 0; overflow-wrap: anywhere; }
-.listening-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
-.listening-links a { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid #dce1ef; border-radius: 50%; background: #fff; }
-.listening-links a:hover { background: #f0f2fa; }
-.listening-links img { display: block; width: 28px; height: 28px; }
-.recording-isrc { margin-top: .65rem; font-size: .75rem; color: var(--text-secondary); line-height: 1.6; overflow-wrap: anywhere; }
-.lyrics-section { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0; }
-.lyrics-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-h3 { font-size: 1.25rem; }
-a { color: var(--primary); font-size: .8rem; }
-.lyrics { white-space: pre-wrap; line-height: 1.85; margin-top: 1.25rem; overflow-wrap: anywhere; }
-.status { color: var(--text-secondary); line-height: 1.6; padding: 1.5rem 0; }
-.retry-button { margin-top: .75rem; padding: .6rem 1rem; background: var(--primary); border: 0; border-radius: 8px; color: #fff; cursor: pointer; }
-button:focus-visible, a:focus-visible { outline: 3px solid #4facfe; outline-offset: 3px; }
-@media (max-width: 600px) {
-  .song-dialog { width: calc(100% - 1rem); max-height: 94dvh; }
-  .detail-scroll { padding: 1rem; max-height: calc(94dvh - 73px); }
-  .detail-overview { grid-template-columns: 1fr; gap: 1.25rem; }
-  .large-cover { max-width: 320px; justify-self: center; }
+.song-dialog { position: fixed; margin: auto; width: min(1040px, calc(100% - 2rem)); max-height: 92dvh; padding: 0; border: 1px solid var(--line-strong); border-radius: 0; color: var(--ink); background: var(--ground); color-scheme: dark; box-shadow: 0 32px 120px #000a; --artwork-radius: 0; --artwork-bg: #1d1c19; --artwork-fallback-bg: #1d1c19; --artwork-fallback-ink: var(--muted); }
+.song-dialog[open] { animation: rise .4s cubic-bezier(.2, .7, .2, 1) both; }
+.song-dialog::backdrop { background: rgba(10, 10, 9, .82); backdrop-filter: blur(4px); }
+.detail-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 12px 10px 28px; border-bottom: 1px solid var(--line); }
+.close-button { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); background: none; color: var(--ink); font-size: 15px; font-weight: 500; cursor: pointer; }
+.close-button:hover { border-color: var(--ink); }
+.detail-scroll { overflow-y: auto; max-height: calc(92dvh - 66px); padding: 32px 28px 40px; overscroll-behavior: contain; }
+.overview { display: grid; grid-template-columns: minmax(220px, 400px) 1fr; gap: 40px; align-items: start; }
+.large-cover { width: 100%; }
+.summary { display: flex; flex-direction: column; min-width: 0; }
+.mix-line { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--tone, var(--muted)); }
+h2 { margin-top: 18px; font-family: var(--font-display); font-stretch: 72%; font-weight: 800; font-size: clamp(40px, 5.4vw, 72px); line-height: .9; text-transform: uppercase; overflow-wrap: anywhere; }
+.artist { margin-top: 16px; font-size: 22px; font-weight: 500; }
+.album { margin-top: 6px; font-size: 16px; color: var(--muted); }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 24px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); }
+.facts div { display: flex; flex-direction: column; gap: 6px; }
+dt { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+dd { margin: 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.listening-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+.listening-links a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 12px; border: 1px solid var(--line-strong); color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none; }
+.listening-links a:hover { border-color: var(--ink); }
+.listening-links img { display: block; width: 22px; height: 22px; }
+.recording-isrc { margin-top: 14px; font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; color: var(--muted); overflow-wrap: anywhere; }
+.lyrics-section { margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--line); }
+.lyrics-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+h3 { font-family: var(--font-display); font-stretch: 72%; font-weight: 800; font-size: 40px; line-height: 1; }
+.lyrics-heading a { font-size: 14px; color: var(--muted); }
+.lyrics-heading a:hover { color: var(--ink); }
+.lyrics { max-width: 62ch; margin-top: 24px; font-size: 17px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.status { padding: 24px 0 0; line-height: 1.6; color: var(--muted); }
+.retry-button { min-height: 44px; margin-top: 12px; padding: 0 16px; border: 1px solid var(--line-strong); background: none; color: var(--ink); cursor: pointer; }
+@media (max-width: 720px) {
+  .song-dialog { width: calc(100% - 1rem); max-height: 96dvh; }
+  .detail-bar { padding-left: 16px; }
+  .detail-scroll { max-height: calc(96dvh - 66px); padding: 20px 16px 32px; }
+  .overview { grid-template-columns: 1fr; gap: 24px; }
+  .large-cover { max-width: 360px; }
 }
 </style>

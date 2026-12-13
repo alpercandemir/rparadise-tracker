@@ -74,8 +74,36 @@ export function formatRecordTime(value, timeZone = getClientTimeZone()) {
     return `${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`
 }
 
+const partFormatters = new Map()
+
+// Splits an instant into a time and a date in the given zone, for two-line table cells.
+export function formatRecordParts(value, timeZone = getClientTimeZone()) {
+    if (!value || Number.isNaN(new Date(value).getTime())) return null
+    if (!partFormatters.has(timeZone)) {
+        partFormatters.set(timeZone, new Intl.DateTimeFormat('en-GB', {
+            timeZone, year: 'numeric', month: 'short', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+        }))
+    }
+    const parts = Object.fromEntries(partFormatters.get(timeZone).formatToParts(new Date(value)).map(part => [part.type, part.value]))
+    return { time: `${parts.hour}:${parts.minute}:${parts.second}`, date: `${parts.day} ${parts.month} ${parts.year}` }
+}
+
+// Average time between plays, e.g. "every 2.8 days"; null when it cannot be known.
+export function formatPlayInterval(firstPlayed, lastPlayed, playCount) {
+    const span = Date.parse(lastPlayed) - Date.parse(firstPlayed)
+    if (!Number.isFinite(span) || span <= 0 || !(playCount >= 2)) return null
+    const hours = span / (playCount - 1) / 3600000
+    if (hours < 1) return 'more than once an hour'
+    if (hours < 36) return `every ${Math.round(hours)} hours`
+    const days = hours / 24
+    return `every ${days < 10 ? days.toFixed(1) : Math.round(days).toLocaleString('en-US')} days`
+}
+
+const count = value => Number(value).toLocaleString('en-US')
+
 export function pageRange(page) {
-    if (!page.items.length) return `0 of ${page.totalElements}`
+    if (!page.items.length) return `0 of ${count(page.totalElements)}`
     const first = page.page * page.size + 1
-    return `${first}–${first + page.items.length - 1} of ${page.totalElements}`
+    return `${count(first)}–${count(first + page.items.length - 1)} of ${count(page.totalElements)}`
 }
