@@ -11,7 +11,7 @@
         <template v-else-if="state.tab === 'plays'">
           <template v-if="page.historyStartedAt">Every play on the three mixes since {{ formatShortDate(page.historyStartedAt, clientTimeZone) }}.</template>
           <template v-else>No playback history is stored yet.</template>
-          Older rows use Radio Paradise broadcast times; rows the tracker saw itself use the moment it first saw them, within 30 seconds. The source is shown for each row.
+          Older rows use Radio Paradise broadcast times; rows the tracker saw itself use the moment it first saw them, usually within 30 seconds. The source is shown for each row.
         </template>
         <template v-else>One row per song per mix, with how often that mix has played it and when it was first and last heard there.</template>
         Times are in your timezone, <span class="ink">{{ clientTimeZone }}</span>.

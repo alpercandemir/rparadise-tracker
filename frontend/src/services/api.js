@@ -48,9 +48,15 @@ export const radioParadiseAPI = {
     }
 }
 
-// `tone` is each mix's colour on the dark ground; `short` is used where space is tight.
+// `tone` is each mix's colour on the dark ground; `short` is used where space is tight
+// and `phrase` inside a sentence.
 export const CHANNELS = {
-    '0': { name: 'Main Mix', short: 'Main', tone: '#a39dff' },
-    '1': { name: 'Mellow Mix', short: 'Mellow', tone: '#5ccfbf' },
-    '2': { name: 'Rock Mix', short: 'Rock', tone: '#ff7fae' }
+    '0': { name: 'Main Mix', short: 'Main', phrase: 'the Main Mix', tone: '#a39dff' },
+    '1': { name: 'Mellow Mix', short: 'Mellow', phrase: 'the Mellow Mix', tone: '#5ccfbf' },
+    '2': { name: 'RockIt!', short: 'RockIt!', phrase: 'RockIt!', tone: '#ff7fae' }
+}
+
+export const RADIO_PARADISE = {
+    listen: 'https://radioparadise.com/',
+    donate: 'https://radioparadise.com/donate'
 }

@@ -5,7 +5,7 @@ import java.util.Arrays;
 public enum RadioParadiseChannel {
     MAIN("0", "Main Mix"),
     MELLOW("1", "Mellow Mix"),
-    ROCK("2", "Rock Mix");
+    ROCK("2", "RockIt!");
 
     private final String id;
     private final String displayName;
