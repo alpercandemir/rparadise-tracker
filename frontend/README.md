@@ -1,6 +1,6 @@
 # Radio Paradise Tracker — Frontend
 
-Vue 3 + Vite dashboard for the Main, Mellow, and Rock mixes. See the
+Vue 3 + Vite dashboard for the Main, Mellow, and RockIt! mixes. See the
 [project README](../README.md) for the full Docker stack, screenshots, backend
 setup, and deployment instructions.
 
@@ -11,7 +11,7 @@ setup, and deployment instructions.
   of the last 45 minutes in which each play is as tall as it ran. Below that:
   new discoveries, the all-time most-played chart with a sentence explaining it,
   and archive totals by mix and by decade (select a decade to list its tracks
-  among the latest 500). Below 900px the columns become a Main/Mellow/Rock switcher.
+  among the latest 500). Below 900px the columns become a Main/Mellow/RockIt! switcher.
 - **Songs** (`/#/songs`): the song library, all songs combined across channels by
   exact artist/title/album, with summed plays and first/last heard. Includes search,
   an Any time / Last 30 days discovery filter, sorting, and pagination, without
@@ -24,7 +24,9 @@ setup, and deployment instructions.
 - **Song details**: select a song from the headline, a cover, a log row, a list, chart track, or Records
   title/artwork to open large artwork, listening statistics (combined in Songs,
   channel-specific elsewhere), how often the song comes round on average,
-  duration, and lyrics from Radio Paradise with LRCLIB as a fallback and source attribution.
+  duration, and a link to the song's Radio Paradise page for lyrics, ratings, and comments.
+  An open song has its own address, `/song/{id}`, with the page behind it kept in the hash;
+  Back closes it and **Copy link** copies the address. A shared link opens the song on its own mix.
 
 Songs and Records share one page layout: a large title, a search form, a table
 whose Track column shows cover, title and artist (sortable by title or artist),
@@ -106,10 +108,11 @@ frontend/src/
 │   ├── MostPlayedChart.vue    # Top tracks by play count
 │   ├── ArchiveSummary.vue     # Totals, tracks by mix and by decade
 │   ├── RecordsPage.vue        # Songs, All tracks and Playback history pages
-│   └── SongDetailsModal.vue   # Artwork, statistics, and lyrics
+│   └── SongDetailsModal.vue   # Artwork, statistics, and links
 ├── services/
 │   ├── api.js                # Axios API calls and channel definitions
 │   ├── records.js            # URL state, validation, and time formatting
+│   ├── songLinks.js          # Song addresses and tab titles
 │   ├── onAir.js              # Guide rows, time marks, clock formats, chart sentence
 │   ├── api.test.js
 │   ├── onAir.test.js
@@ -142,13 +145,13 @@ parameters, validation, response shapes, and timezone behavior.
 ## Customization
 
 Channel names and colours are defined in `src/services/api.js`. `tone` is each
-mix's colour on the dark ground; `short` is used where space is tight:
+mix's colour on the dark ground; `short` is used where space is tight and `phrase` inside a sentence:
 
 ```javascript
 export const CHANNELS = {
-  '0': { name: 'Main Mix', short: 'Main', tone: '#a39dff' },
-  '1': { name: 'Mellow Mix', short: 'Mellow', tone: '#5ccfbf' },
-  '2': { name: 'Rock Mix', short: 'Rock', tone: '#ff7fae' }
+  '0': { name: 'Main Mix', short: 'Main', phrase: 'the Main Mix', tone: '#a39dff' },
+  '1': { name: 'Mellow Mix', short: 'Mellow', phrase: 'the Mellow Mix', tone: '#5ccfbf' },
+  '2': { name: 'RockIt!', short: 'RockIt!', phrase: 'RockIt!', tone: '#ff7fae' }
 }
 ```
 

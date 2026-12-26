@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CHANNELS } from './api.js'
 import {
-    buildChannelLog, formatClock, formatOnAirDate, formatPlayingFor, guideMarks, latestByChannel, rotationInsight
+    buildChannelLog, endSentence, formatClock, formatOnAirDate, formatPlayingFor, guideMarks, latestByChannel, rotationInsight
 } from './onAir.js'
 
 const NOW = Date.parse('2026-12-13T11:43:30Z')
@@ -115,21 +115,30 @@ const chart = channels => channels.map((channel, index) => ({ id: index, channel
 test('explains a chart owned by the channel with the smallest, fastest-rotating catalogue', () => {
     assert.equal(
         rotationInsight(chart(Array(10).fill('2')), tracks, plays, CHANNELS),
-        'All ten are from the Rock Mix. It has the smallest catalogue, 1,912 tracks, so each one comes round more often: about 201 plays per track, against 159 on Mellow and 47 on Main.'
+        'All ten are from RockIt! It has the smallest catalogue, 1,912 tracks, so each one comes round more often: about 201 plays per track, against 159 on Mellow and 47 on Main.'
     )
 })
 
 test('describes a majority, and leaves out the reason when plays are unknown or another mix rotates faster', () => {
     const mostly = chart(['2', '2', '2', '2', '2', '2', '0', '0', '1', '1'])
 
-    assert.equal(rotationInsight(mostly, tracks, {}, CHANNELS), 'Six of the ten are from the Rock Mix.')
+    assert.equal(rotationInsight(mostly, tracks, {}, CHANNELS), 'Six of the ten are from RockIt!')
     assert.equal(
         rotationInsight(mostly, tracks, { '0': 1, '1': 9_000_000, '2': 383855 }, CHANNELS),
-        'Six of the ten are from the Rock Mix.'
+        'Six of the ten are from RockIt!'
     )
 })
 
 test('says nothing when no mix dominates the chart or the chart is too short', () => {
     assert.equal(rotationInsight(chart(['0', '0', '0', '1', '1', '1', '2', '2', '2', '2']), tracks, plays, CHANNELS), null)
     assert.equal(rotationInsight(chart(['2', '2']), tracks, plays, CHANNELS), null)
+})
+
+test('ends sentences once, whatever the mix is called', () => {
+    assert.equal(endSentence('Heard on the Main Mix'), 'Heard on the Main Mix.')
+    assert.equal(endSentence('Heard on RockIt!'), 'Heard on RockIt!')
+    assert.equal(
+        rotationInsight(chart(Array(10).fill('0')), { '0': 5, '1': 9, '2': 9 }, { '0': 50, '1': 9, '2': 18 }, CHANNELS),
+        'All ten are from the Main Mix. It has the smallest catalogue, 5 tracks, so each one comes round more often: about 10 plays per track, against 2 on RockIt! and 1 on Mellow.'
+    )
 })

@@ -24,6 +24,6 @@ test('labels songs from Radio Paradise channel 1 as Mellow Mix', () => {
     assert.equal(CHANNELS['1'].name, 'Mellow Mix')
 })
 
-test('labels songs from Radio Paradise channel 2 as Rock Mix', () => {
-    assert.equal(CHANNELS['2'].name, 'Rock Mix')
+test('labels songs from Radio Paradise channel 2 with its current name, RockIt!', () => {
+    assert.equal(CHANNELS['2'].name, 'RockIt!')
 })

@@ -21,8 +21,13 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 @Slf4j
 public class RadioParadiseClient {
 
+    private static final int CURRENT_SONG_ONLY = 1;
+    private static final int RECENT_HISTORY = 100;
+
     private final RestClient restClient;
     private final ExpiringCache<String, Optional<List<RadioParadiseResponse>>> currentSongs =
+            new ExpiringCache<>(3, Duration.ofSeconds(30));
+    private final ExpiringCache<String, Optional<List<RadioParadiseResponse>>> songHistories =
             new ExpiringCache<>(3, Duration.ofSeconds(30));
 
     public RadioParadiseClient(@Value("${radioparadise.api.base-url}") String baseUrl,
@@ -35,26 +40,30 @@ public class RadioParadiseClient {
         this.restClient = RestClient.builder()
                 .observationRegistry(observationRegistry)
                 .baseUrl(baseUrl)
+                .defaultHeader("User-Agent", TrackerUserAgent.VALUE)
                 .requestFactory(requestFactory)
                 .build();
     }
 
     public Optional<RadioParadiseResponse> getCurrentSong(String channel) {
-        return getSongHistory(channel).filter(songs -> !songs.isEmpty()).map(List::getFirst);
+        RadioParadiseChannel.fromId(channel);
+        return currentSongs.get(channel, () -> fetchSongs(channel, CURRENT_SONG_ONLY))
+                .filter(songs -> !songs.isEmpty())
+                .map(List::getFirst);
     }
 
     public Optional<List<RadioParadiseResponse>> getSongHistory(String channel) {
         RadioParadiseChannel.fromId(channel);
-        return currentSongs.get(channel, () -> fetchSongHistory(channel));
+        return songHistories.get(channel, () -> fetchSongs(channel, RECENT_HISTORY));
     }
 
     public record NowPlayingList(List<RadioParadiseResponse> song, String chan,
                                  @JsonProperty("cover_base_url") String coverBaseUrl) {}
 
-    private Optional<List<RadioParadiseResponse>> fetchSongHistory(String channel) {
+    private Optional<List<RadioParadiseResponse>> fetchSongs(String channel, int count) {
         try {
             NowPlayingList response = restClient.get()
-                    .uri("/api/nowplaying_list_v2022?mode=wip-channel&chan={channel}&list_num=100", channel)
+                    .uri("/api/nowplaying_list_v2022?mode=wip-channel&chan={channel}&list_num={count}", channel, count)
                     .retrieve().body(NowPlayingList.class);
             if (response == null || response.song() == null || response.song().isEmpty()
                     || !channel.equals(response.chan())) {

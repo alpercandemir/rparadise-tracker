@@ -112,6 +112,11 @@ export function guideMarks(now, timeZone = getClientTimeZone(), options = {}) {
     return marks
 }
 
+// Ends a sentence without doubling the mark in names such as "RockIt!".
+export function endSentence(text) {
+    return /[.!?]$/.test(text) ? text : `${text}.`
+}
+
 function countWord(count) {
     return numberWords[count] ?? String(count)
 }
@@ -127,7 +132,7 @@ export function rotationInsight(mostPlayed, tracksByChannel, playsByChannel, cha
     if (!channel || count <= top.length / 2) return null
 
     const share = count === top.length ? 'All' : countWord(count).replace(/^./, letter => letter.toUpperCase())
-    const lead = `${share} ${count === top.length ? countWord(top.length) : `of the ${countWord(top.length)}`} are from the ${channel.name}.`
+    const lead = endSentence(`${share} ${count === top.length ? countWord(top.length) : `of the ${countWord(top.length)}`} are from ${channel.phrase}`)
 
     const rates = Object.keys(channels)
         .filter(id => tracksByChannel?.[id] > 0 && Number.isFinite(playsByChannel?.[id]))
@@ -143,5 +148,5 @@ export function rotationInsight(mostPlayed, tracksByChannel, playsByChannel, cha
     const reason = smallest
         ? `It has the smallest catalogue, ${formatNumber(mine.tracks)} tracks, so each one comes round more often`
         : 'Its tracks come round more often'
-    return `${lead} ${reason}: about ${formatNumber(mine.rate)} plays per track, against ${against}.`
+    return endSentence(`${lead} ${reason}: about ${formatNumber(mine.rate)} plays per track, against ${against}`)
 }

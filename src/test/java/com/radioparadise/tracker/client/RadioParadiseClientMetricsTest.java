@@ -11,6 +11,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,6 +22,8 @@ class RadioParadiseClientMetricsTest {
     private final ObservationRegistry observations = ObservationRegistry.create();
     private int status = 200;
     private String returnedChannel;
+    private String userAgent;
+    private final List<String> queries = new ArrayList<>();
 
     @BeforeEach
     void startServer() throws Exception {
@@ -29,7 +33,9 @@ class RadioParadiseClientMetricsTest {
             String channel = java.util.Arrays.stream(exchange.getRequestURI().getRawQuery().split("&"))
                     .filter(part -> part.startsWith("chan=")).findFirst().orElseThrow().substring(5);
             if (returnedChannel != null) channel = returnedChannel;
-            byte[] body = ("{\"chan\":\"" + channel + "\",\"song\":[{\"song_id\":\"42\",\"duration\":\"123000\",\"artist\":\"Artist\",\"title\":\"Title\",\"cover\":\"covers/l/42.jpg\"}],\"cover_base_url\":\"https://img.radioparadise.com/\"}").getBytes(StandardCharsets.UTF_8);
+            userAgent = exchange.getRequestHeaders().getFirst("User-Agent");
+            queries.add(exchange.getRequestURI().getRawQuery());
+            byte[] body = ("{\"chan\":\"" + channel + "\",\"song\":[{\"song_id\":\"42\",\"duration\":\"123000\",\"play_time\":1798294029961,\"artist\":\"Artist\",\"title\":\"Title\",\"cover\":\"covers/l/42.jpg\"}],\"cover_base_url\":\"https://img.radioparadise.com/\"}").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(status, body.length);
             exchange.getResponseBody().write(body);
@@ -60,10 +66,30 @@ class RadioParadiseClientMetricsTest {
             assertThat(current.getDurationMillis()).isEqualTo(123000);
             assertThat(current.getCover()).isEqualTo("https://img.radioparadise.com/covers/l/42.jpg");
             client.getCurrentSong("0");
-            assertThat(client.getSongHistory("0").orElseThrow()).hasSize(1);
             assertThat(meters.find("http.client.requests").timer().count()).isEqualTo(1);
             client.getCurrentSong("1");
             assertThat(meters.find("http.client.requests").timer().count()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void currentSongRequestsOneRowAndOnlyHistoryLookupsRequestTheFullList() {
+        context().run(ctx -> {
+            var client = ctx.getBean(RadioParadiseClient.class);
+            client.getCurrentSong("0");
+            assertThat(client.getSongHistory("0").orElseThrow()).hasSize(1);
+            client.getSongHistory("0");
+            assertThat(queries).containsExactly(
+                    "mode=wip-channel&chan=0&list_num=1", "mode=wip-channel&chan=0&list_num=100");
+        });
+    }
+
+    @Test
+    void identifiesTheApplicationAndReadsTheBroadcastStart() {
+        context().run(ctx -> {
+            var current = ctx.getBean(RadioParadiseClient.class).getCurrentSong("0").orElseThrow();
+            assertThat(userAgent).startsWith("RadioParadiseTracker/").contains("https://github.com/");
+            assertThat(current.getPlayTimeMillis()).isEqualTo(1798294029961L);
         });
     }
 
@@ -83,7 +109,7 @@ class RadioParadiseClientMetricsTest {
             assertThat(timers).hasSize(1);
             var timer = timers.iterator().next();
             assertThat(timer.count()).isEqualTo(2);
-            assertThat(timer.getId().getTag("uri")).isEqualTo("/api/nowplaying_list_v2022?mode=wip-channel&chan={channel}&list_num=100");
+            assertThat(timer.getId().getTag("uri")).isEqualTo("/api/nowplaying_list_v2022?mode=wip-channel&chan={channel}&list_num={count}");
             assertThat(timer.getId().getTag("status")).isEqualTo("200");
             assertThat(timer.totalTime(java.util.concurrent.TimeUnit.NANOSECONDS)).isPositive();
         });

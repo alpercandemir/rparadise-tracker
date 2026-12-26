@@ -10,7 +10,7 @@ Radio Paradise and its trademarks belong to their respective owners. Music metad
 
 Visit [Radio Paradise](https://radioparadise.com/) to listen to the original broadcasts.
 
-A continuous tracker and dashboard for Radio Paradise's Main, Mellow, and Rock mixes — storing observed playback history, unified song statistics, lyrics, and catalog links.
+A continuous tracker and dashboard for Radio Paradise's Main, Mellow, and RockIt! mixes — storing observed playback history, unified song statistics, and catalog links.
 
 ## Screenshots
 
@@ -18,13 +18,13 @@ Captured from the live app on December 13, 2026. Songs and totals update continu
 
 ### On air
 
-What each mix is playing now is the page headline. Below it the Main, Mellow, and Rock mixes run side by side on one 45-minute time axis, each play as tall as it ran, so you can read across to see what every mix played at the same moment. Then the 30-day New Discoveries preview, the all-time Most Played chart with a sentence explaining it, and archive totals by mix and by decade.
+What each mix is playing now is the page headline. Below it the Main, Mellow, and RockIt! mixes run side by side on one 45-minute time axis, each play as tall as it ran, so you can read across to see what every mix played at the same moment. Then the 30-day New Discoveries preview, the all-time Most Played chart with a sentence explaining it, and archive totals by mix and by decade.
 
 ![On air page with the current titles as the headline, three mixes on a shared timeline, New Discoveries, Most Played, and archive totals](docs/screenshots/dashboard-overview.jpg)
 
 ### Song Details
 
-Clicking any artwork or title opens song details with large cover art, listening statistics, how often the song comes round, duration, MusicBrainz-matched Spotify/YouTube Music links, and lyrics (Radio Paradise with LRCLIB fallback).
+Clicking any artwork or title opens song details with large cover art, listening statistics, how often the song comes round, duration, MusicBrainz-matched Spotify/YouTube Music links, and a link to the song's own Radio Paradise page for lyrics, ratings, and comments. Each song has a shareable `/song/{id}` address.
 
 ![Song details with large artwork, plays, first and last heard, streaming links, and lyrics](docs/screenshots/song-details.jpg)
 
@@ -61,7 +61,7 @@ Tracks first observed across any channel within the last 30 days, with full sear
 ### On air on a phone
 
 <details>
-<summary>Show On air at a 390px viewport, with the Main / Mellow / Rock switcher</summary>
+<summary>Show On air at a 390px viewport, with the Main / Mellow / RockIt! switcher</summary>
 
 <img src="docs/screenshots/dashboard-mobile.jpg" alt="On air on a phone: the headline, the mix switcher, the current Main Mix song and its timeline" width="390">
 
@@ -73,7 +73,7 @@ The interface reads like a printed programme guide rather than a dashboard of ca
 
 - One dark ground (`#12110f`) with warm off-white ink, hairline rules instead of boxes, and square album covers.
 - Archivo, condensed through its width axis, for headlines and big numbers; JetBrains Mono for times, counts, and small labels. Both fonts ship with the app, so pages make no external font requests.
-- Each mix keeps one colour everywhere: Main lavender, Mellow teal, Rock pink.
+- Each mix keeps one colour everywhere: Main lavender, Mellow teal, RockIt! pink.
 - Every page shares the same header, footer, and table style: On air, Songs, Records, and song details.
 
 ## Tech Stack
@@ -84,7 +84,7 @@ The interface reads like a printed programme guide rather than a dashboard of ca
 
 ## Features
 
-- Polls Radio Paradise API on a fixed interval (every 30 seconds by default)
+- Follows the Radio Paradise API with as few requests as it can: one row per mix, when the current song should have ended or after 90 seconds, whichever comes first
 - Stores songs in a persistent PostgreSQL database
 - Tracks per-song play counts and last played timestamps
 - Persists playback events and a per-channel checkpoint so an ongoing play is not counted again after a restart
@@ -93,7 +93,8 @@ The interface reads like a printed programme guide rather than a dashboard of ca
 - Provides a Records page with searchable, sortable, paginated tracks and playback history, plus channel and history date filters
 - Displays timestamps and interprets history date filters in the browser's timezone
 - Opens song details from the On air headline, covers and logs, lists, charts, tracks, and playback history, with large artwork,
-  listening statistics, and Radio Paradise lyrics with LRCLIB as a fallback
+  listening statistics, and a link to the song's Radio Paradise page
+- Gives every song a shareable address (`/song/{id}`) with a link preview showing its title, artist, and cover
 - Uses bounded JVM caches for RP reads and internal list/page responses (30-second TTL)
 - Uses bundled Archivo and JetBrains Mono fonts (no external font requests), accessible channel colors, keyboard-accessible track rankings and decade controls, and artwork placeholders for unavailable covers
 - Offers an optional Grafana, Prometheus, and Loki stack for metrics and logs
@@ -118,7 +119,7 @@ The interface reads like a printed programme guide rather than a dashboard of ca
 - **New Discoveries**: On air previews the six newest songs first observed in the last 30 days. “View all discoveries” opens `/#/songs?discovery=30d`, with search, sorting, and pagination. Discovery uses the earliest tracked play across channels, not the release date; a later appearance on another channel does not make an old song new again.
 - **Records → All Tracks** (`/#/records`): search by track, artist, or album; filter by channel; sort columns; and choose 25, 50, or 100 rows per page.
 - **Records → Playback History** (`/#/records?tab=plays`): browse individual observed plays and filter by calendar dates in your timezone. Filters, sorting, and pagination are preserved in the URL.
-- **Song details**: select artwork or a title to see larger artwork, listening statistics, duration, and available lyrics from Radio Paradise or LRCLIB. Songs retains combined statistics; Records and On air tracks show channel-specific statistics.
+- **Song details**: select artwork or a title to see larger artwork, listening statistics, duration, and a link to the song's Radio Paradise page. **Copy link** copies its `/song/{id}` address, which opens the song on its own mix. Songs retains combined statistics; Records and On air tracks show channel-specific statistics.
 
 History records when the tracker first observed a play, within its polling interval. Earlier broadcasts are not reconstructed, and downtime can leave gaps. See the [Records API guide](docs/records-api.md) for query parameters and storage details.
 
@@ -243,7 +244,7 @@ Container images are built and published to GHCR on merges to `main`, and the `D
 - `GET /api/songs/library` - Search, sort, and paginate songs combined across channels by artist/title/album, with aggregate listening statistics
   - Optional `discovery=30d` restricts results to an inclusive rolling 720-hour window ending at query time and defaults to `firstPlayed` descending. Filtering happens after channel aggregation; counts cover the full matching library. Results retain the 30-second server cache and `Cache-Control: no-store` response header.
 - `GET /api/songs/current` - Latest observed song per channel, from our database
-- `GET /api/songs/{id}` - Song details and on-demand, persisted lyrics metadata
+- `GET /api/songs/{id}` - Song details, `radioParadiseUrl` (the song's page on Radio Paradise, null until its RP ID is known), and on-demand, persisted lyrics metadata
 - `GET /api/songs/recent` - List latest 20 songs by `lastPlayed`
 - `GET /api/songs/most-played` - List top 20 songs by `playCount`
 - `GET /api/songs/channel/{channelId}` - Filter songs by channel (`0`, `1`, `2`)
@@ -259,11 +260,15 @@ validation, and examples.
 
 - `0` -> Main Mix
 - `1` -> Mellow Mix
-- `2` -> Rock Mix
+- `2` -> RockIt!
 
 ### Song details and caching
 
-The collector polls RP’s richer `/api/nowplaying_list_v2022?mode=wip-channel` feed. Its client caches each channel for 30 seconds,
+The collector polls RP’s richer `/api/nowplaying_list_v2022?mode=wip-channel` feed for the current song only (`list_num=1`).
+It checks every 30 seconds whether a poll is due: once the current song should have ended (`play_time` plus `duration`),
+or 90 seconds after the last successful poll in case the broadcast changed mid-song. A failed poll, or a song without
+those fields, is retried on the next check. All requests identify this application in their `User-Agent`.
+The client caches each channel for 30 seconds,
 including empty/error results to avoid retry storms. Dashboard lists cache seven response
 variants; unified song, track, and playback pages each cache at most 128 validated queries. Cached values
 are DTO snapshots, and concurrent cache misses share a load. Caches expire 30 seconds after
@@ -281,7 +286,7 @@ Records; both archive pages have an explicit Refresh button.
 Opening a song fetches RP’s own `/siteapi.php?file=music::song&song_id=...` endpoint,
 with a 2-second connection timeout and 4-second read timeout. RP song IDs and duration
 are collected from the live feed. Existing rows resolve their ID by exact artist/title/album
-matching against the same cached recent history (up to 100 songs per channel); rows outside that history gain an ID
+matching against RP's recent history (up to 100 songs per channel, requested only for this and cached for 30 seconds); rows outside that history gain an ID
 when they play again. No account credentials are required.
 
 If RP has no lyrics or its song ID cannot be resolved, [LRCLIB](https://lrclib.net/docs)
@@ -296,13 +301,18 @@ duration. Requests identify this application, run sequentially with at least 250
 between them, and honor rate-limit `Retry-After` headers. LRCLIB uses the same
 2-second connection and 4-second read timeouts as RP.
 
-RP’s lyrics HTML is converted to plain text before storage and display. Lyrics, RP song ID,
+RP’s lyrics HTML is converted to plain text before storage. Lyrics, RP song ID,
 source URL, duration, status, and check time persist in PostgreSQL. RP successful/instrumental
 results refresh after 30 days; LRCLIB results refresh after one day so RP can take over.
 Missing results refresh after one day, and provider failures without a saved result after
 five minutes. Each lyrics client has a bounded 256-entry, 30-second cache that coalesces
 lookups. Saved lyrics and instrumental results survive refreshes that provide no replacement.
-The song details modal links to the provider that supplied the displayed result.
+The site does not display lyrics: the song window links to the song's Radio Paradise page instead.
+`/api/songs/{id}` still returns the stored text and its source.
+
+`GET /song/{id}` serves the app with that song's title, artist, and cover in the page head, between the
+`link-preview` markers of `frontend/index.html`, because preview crawlers do not run JavaScript. It reads
+stored data only, never starting lyrics or catalog lookups, and answers 404 for unknown songs.
 
 Large/medium/small RP artwork URLs are retained when collected. Existing rows remain
 valid; Hibernate adds the nullable RP ID column. Lyrics stay out of list responses.

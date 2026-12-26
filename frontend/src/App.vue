@@ -21,13 +21,18 @@
     </main>
 
     <footer class="site-footer">
-      <p>Observed from the Main, Mellow and Rock mixes every 30 seconds. Times are shown in your timezone.</p>
-      <nav aria-label="Archive">
+      <div class="notice">
+        <p>An unofficial fan project, not affiliated with or endorsed by Radio Paradise. The music, the mixes and the name are theirs. They have no ads and run on listener support.</p>
+        <p>Observed from the Main, Mellow and RockIt! mixes around the clock. Times are shown in your timezone.</p>
+      </div>
+      <nav aria-label="Radio Paradise and archive">
+        <a :href="RADIO_PARADISE.listen" target="_blank" rel="noopener">Listen on Radio Paradise <span aria-hidden="true">↗</span></a>
+        <a :href="RADIO_PARADISE.donate" target="_blank" rel="noopener">Donate to Radio Paradise <span aria-hidden="true">↗</span></a>
         <a href="#/songs" @click.exact="scrollToTop">Song library</a>
         <a href="#/records?tab=plays" @click.exact="scrollToTop">Playback history</a>
       </nav>
     </footer>
-    <SongDetailsModal v-if="selectedSong" :song="selectedSong" @close="selectedSong = null" />
+    <SongDetailsModal v-if="selectedSong" :key="selectedSong.id" :song="selectedSong" @close="closeSong" />
   </div>
 </template>
 
@@ -36,11 +41,26 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import OnAirPage from './components/OnAirPage.vue'
 import RecordsPage from './components/RecordsPage.vue'
 import SongDetailsModal from './components/SongDetailsModal.vue'
-import { CHANNELS } from './services/api.js'
+import { CHANNELS, RADIO_PARADISE } from './services/api.js'
 import { formatClock } from './services/onAir.js'
+import { songFromHistory, songPath } from './services/songLinks.js'
 
-const selectedSong = ref(null)
-const openSong = song => { selectedSong.value = { ...song, id: song.songId ?? song.id } }
+const songFromAddress = () => songFromHistory(window.location.pathname, window.history.state)
+const selectedSong = ref(songFromAddress())
+const pageHash = () => window.location.hash || '#/'
+// The song goes in the path and the page behind it stays in the hash, so that page does not reload.
+function openSong(song) {
+  const selected = { ...song, id: song.songId ?? song.id }
+  window.history.pushState({ song: selected }, '', songPath(selected.id, pageHash()))
+  selectedSong.value = selected
+}
+function closeSong() {
+  if (window.history.state?.song) return window.history.back()
+  // A shared link has no page of ours to go back to.
+  window.history.replaceState(null, '', `/${pageHash()}`)
+  selectedSong.value = null
+}
+const syncSong = () => { selectedSong.value = songFromAddress() }
 const currentView = () => {
   const path = window.location.hash.split('?')[0]
   return path === '#/songs' ? 'songs' : path === '#/records' ? 'records' : 'dashboard'
@@ -59,12 +79,14 @@ let clockTimer
 
 onMounted(() => {
   window.addEventListener('hashchange', syncView)
+  window.addEventListener('popstate', syncSong)
   clockTimer = setInterval(() => { now.value = Date.now() }, 15000)
 })
 
 onBeforeUnmount(() => {
   clearInterval(clockTimer)
   window.removeEventListener('hashchange', syncView)
+  window.removeEventListener('popstate', syncSong)
 })
 </script>
 
@@ -78,8 +100,8 @@ onBeforeUnmount(() => {
 .main-nav a[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
 .clock { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 40px; padding: 32px 0 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
-.site-footer p { max-width: 620px; line-height: 1.5; }
-.site-footer nav { display: flex; gap: 24px; }
+.notice { display: grid; gap: 10px; max-width: 620px; line-height: 1.5; }
+.site-footer nav { display: grid; grid-template-columns: auto auto; gap: 12px 32px; align-content: start; }
 .site-footer a { color: var(--muted); }
 .site-footer a:hover { color: var(--ink); }
 @media (max-width: 640px) {

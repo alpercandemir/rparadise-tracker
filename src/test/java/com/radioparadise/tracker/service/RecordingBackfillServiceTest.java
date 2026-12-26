@@ -80,6 +80,6 @@ class RecordingBackfillServiceTest {
 
     private static SongDetails result(String status, String isrc) {
         return new SongDetails(null, null, null, 120.0, null, null, null, null,
-                new RecordingLinks(isrc, status, null, null, null, null));
+                new RecordingLinks(isrc, status, null, null, null, null), null);
     }
 }

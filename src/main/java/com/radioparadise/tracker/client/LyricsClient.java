@@ -35,6 +35,7 @@ public class LyricsClient {
                 .connectTimeout(Duration.ofSeconds(2)).build());
         factory.setReadTimeout(Duration.ofSeconds(4));
         client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory)
+                .defaultHeader("User-Agent", TrackerUserAgent.VALUE)
                 .observationRegistry(observations).build();
     }
 
@@ -94,7 +95,12 @@ public class LyricsClient {
     }
 
     private static Result result(String status, String lyrics, Double duration, Long id) {
-        return new Result(status, lyrics, id == null ? SOURCE : SOURCE + "/song/" + id, duration, id);
+        return new Result(status, lyrics, id == null ? SOURCE : songUrl(id), duration, id);
+    }
+
+    /** The song's own page on Radio Paradise, with lyrics, ratings and listener comments. */
+    public static String songUrl(long rpSongId) {
+        return SOURCE + "/song/" + rpSongId;
     }
 
     public static boolean isRadioParadiseSource(String source) {

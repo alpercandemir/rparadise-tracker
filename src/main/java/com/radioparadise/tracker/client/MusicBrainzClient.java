@@ -56,7 +56,7 @@ public class MusicBrainzClient {
                 .connectTimeout(Duration.ofSeconds(2)).build());
         factory.setReadTimeout(Duration.ofSeconds(4));
         client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory)
-                .defaultHeader("User-Agent", "RadioParadiseTracker/1.0 (https://github.com/alpercandemir/rparadise-tracker)")
+                .defaultHeader("User-Agent", TrackerUserAgent.VALUE)
                 .observationRegistry(observations).build();
     }
 

@@ -45,7 +45,7 @@ current filters; null until the first event, and always null for tracks and the 
 | `sort` | Track column, default `lastPlayed` (or `relevance` on `/api/songs/library` and `/api/records/tracks` when `q` is non-empty); history defaults to `playedAt` |
 | `direction` | `asc` or `desc` (default) |
 | `q` | Space-separated terms across title, artist, and album; case- and accent-insensitive; maximum 200 characters |
-| `channel` | `0` Main Mix, `1` Mellow Mix, `2` Rock Mix; omitted/empty means all |
+| `channel` | `0` Main Mix, `1` Mellow Mix, `2` RockIt!; omitted/empty means all |
 | `from`, `to` | Plays only: inclusive calendar dates, `YYYY-MM-DD`, in `timeZone` |
 | `timeZone` | Timezone for history date boundaries, e.g. `America/New_York` or `UTC`; omitted defaults to `Europe/Istanbul` for existing API clients. The UI explicitly sends the browser's timezone. |
 
@@ -138,8 +138,8 @@ concurrent build leaves an invalid index, `IF NOT EXISTS` will skip it; inspect
 the failure and remove that invalid index with `DROP INDEX CONCURRENTLY` before
 retrying. See the [index review](database-index-review.md) for the query analysis.
 
-For `timeSource=observed`, `playedAt` means first observed by the tracker, whose
-normal polling interval is 30 seconds. For `timeSource=broadcast`, it is the archived
+For `timeSource=observed`, `playedAt` means first observed by the tracker, which
+normally looks within 30 seconds of the previous song's scheduled end, and about every two minutes during long songs. For `timeSource=broadcast`, it is the archived
 RP broadcast instant. Imported rows carry a unique `rp_source_key`; original
 observation IDs and timestamps remain intact. The local historical merge reconciles
 overlap before adding rows. Downtime may leave gaps.

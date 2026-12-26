@@ -13,6 +13,10 @@ public class RadioParadiseResponse {
 
     @JsonProperty("duration")
     private Long durationMillis;
+
+    /** Broadcast start as epoch milliseconds. */
+    @JsonProperty("play_time")
+    private Long playTimeMillis;
     private String artist;
     private String title;
     private String album;

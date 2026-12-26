@@ -41,7 +41,7 @@
         <span v-for="mark in visibleMarks" :key="mark.label" class="mark" :style="{ top: `${mark.top + 6}px` }">{{ mark.label }}</span>
       </div>
       <ol v-for="(channel, id) in channels" :key="id" class="log" :class="{ selected: selected === id }"
-        :style="{ '--tone': channel.tone }" :aria-label="`Last ${windowMinutes} minutes on the ${channel.name}`">
+        :style="{ '--tone': channel.tone }" :aria-label="`Last ${windowMinutes} minutes on ${channel.phrase}`">
         <li v-for="(row, index) in logs[id]" :key="row.key" class="row" :class="[row.variant, { live: row.onAir }]"
           :style="{ height: `${row.height}px`, animationDelay: `${index * 50}ms` }">
           <button type="button" :aria-label="`${row.onAir ? 'On air' : clock(row.startMs)}: ${row.play.title} by ${row.play.artist}`"

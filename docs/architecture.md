@@ -5,7 +5,7 @@ Concise architectural map for Radio Paradise Tracker. For API query contracts se
 ## System Modules & Data Flow
 
 1. **Scheduled Ingestion (`src/main/java/com/radioparadise/tracker/scheduler/`, `client/`)**
-   - `SongTrackerScheduler` polls Radio Paradise's Main (`0`), Mellow (`1`), and Rock (`2`) channels via `RadioParadiseClient`.
+   - `SongTrackerScheduler` polls Radio Paradise's Main (`0`), Mellow (`1`), and RockIt! (`2`) channels via `RadioParadiseClient`, waiting until the current song should have ended (at most 90 seconds).
    - Deduplicates ongoing plays using a durable per-channel checkpoint updated **only after** the database transaction commits.
    - Records Micrometer collector metrics (counters/ages) consumed by Prometheus (`observability/prometheus/alerts.yml`).
 2. **Persistence & Domain Services (`model/`, `repository/`, `service/`)**
@@ -16,6 +16,7 @@ Concise architectural map for Radio Paradise Tracker. For API query contracts se
    - `ExpiringCache` provides bounded-capacity, TTL-expiring, coalesced JVM caches.
 3. **HTTP API (`controller/`, `dto/`, `logging/`)**
    - `SongController`, `RecordsController`, and `ApiExceptionHandler` serve DTO snapshots with `Cache-Control: no-store`.
+   - `SongPageController` serves the app at `/song/{id}` with that song's link preview, from stored data only.
    - `IndexPageCacheConfig` serves `/` and `/index.html` with `Cache-Control: no-cache`, so browsers pick up a new build's hashed assets right after a deploy.
    - `RequestLoggingFilter` emits structured HTTP access logs ingested by Alloy → Loki.
 4. **Frontend (`frontend/src/`)**
