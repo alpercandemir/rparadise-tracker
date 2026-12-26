@@ -12,7 +12,7 @@
         <a href="#/songs" :aria-current="view === 'songs' ? 'page' : undefined">Songs</a>
         <a href="#/records" :aria-current="view === 'records' ? 'page' : undefined">Records</a>
       </nav>
-      <p class="clock"><span class="live-dot pulse" aria-hidden="true"></span>{{ clock }} · Live</p>
+      <p class="clock">{{ clock }}</p>
     </header>
 
     <main>
@@ -23,8 +23,8 @@
     <footer class="site-footer">
       <p>Observed from the Main, Mellow and Rock mixes every 30 seconds. Times are shown in your timezone.</p>
       <nav aria-label="Archive">
-        <a href="#/songs">Song library</a>
-        <a href="#/records?tab=plays">Playback history</a>
+        <a href="#/songs" @click.exact="scrollToTop">Song library</a>
+        <a href="#/records?tab=plays" @click.exact="scrollToTop">Playback history</a>
       </nav>
     </footer>
     <SongDetailsModal v-if="selectedSong" :song="selectedSong" @close="selectedSong = null" />
@@ -32,7 +32,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import OnAirPage from './components/OnAirPage.vue'
 import RecordsPage from './components/RecordsPage.vue'
 import SongDetailsModal from './components/SongDetailsModal.vue'
@@ -47,6 +47,9 @@ const currentView = () => {
 }
 const view = ref(currentView())
 const syncView = () => { view.value = currentView() }
+const scrollToTop = () => window.scrollTo(0, 0)
+// Hash links keep the old scroll position, so a new page would open part-way down.
+watch(view, scrollToTop, { flush: 'post' })
 
 const bars = Object.values(CHANNELS).map((channel, index) => ({ tone: channel.tone, width: [28, 17, 22][index] ?? 20 }))
 const now = ref(Date.now())
@@ -73,7 +76,7 @@ onBeforeUnmount(() => {
 .main-nav a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; font-size: 15px; font-weight: 500; color: var(--muted); text-decoration: none; }
 .main-nav a:hover { color: var(--ink); }
 .main-nav a[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
-.clock { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.clock { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 40px; padding: 32px 0 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .site-footer p { max-width: 620px; line-height: 1.5; }
 .site-footer nav { display: flex; gap: 24px; }

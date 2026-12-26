@@ -77,7 +77,7 @@ h2 { display: flex; flex-direction: column; gap: 16px; font-weight: 400; }
 .caption { max-width: 300px; font-size: 20px; line-height: 1.4; }
 .intro a { padding: 12px 0; font-weight: 500; text-decoration: none; }
 .intro a:hover { text-decoration: underline; text-underline-offset: 5px; }
-.discovery-grid { flex: 999 1 640px; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 32px 20px; list-style: none; }
+.discovery-grid { flex: 999 1 640px; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); align-content: start; gap: 32px 20px; list-style: none; }
 .discovery { display: flex; flex-direction: column; gap: 3px; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .cover { width: 100%; margin-bottom: 7px; transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
 .discovery:hover .cover { transform: scale(1.02); }

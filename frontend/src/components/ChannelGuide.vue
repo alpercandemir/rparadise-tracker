@@ -129,6 +129,7 @@ const visibleMarks = computed(() => marks.value.filter(mark => mark.top >= 22 &&
 .empty { color: var(--muted); padding: 2rem 0; }
 
 .timeline {
+  --row: color-mix(in srgb, var(--ink) 4.5%, var(--ground));
   position: relative; overflow: hidden; border-top: 1px solid var(--ink);
   background-image: repeating-linear-gradient(to bottom, rgba(242, 239, 232, .14) 0 1px, transparent 1px var(--step));
   background-position: 0 var(--first-mark);
@@ -141,10 +142,10 @@ const visibleMarks = computed(() => marks.value.filter(mark => mark.top >= 22 &&
 .row.live { transition: height .8s linear; }
 .row button {
   display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 0 12px; overflow: hidden;
-  border: 0; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; transition: background .25s;
+  border: 0; background: var(--row); color: var(--ink); text-align: left; cursor: pointer; transition: background .25s;
 }
-.row button:hover { background: rgba(242, 239, 232, .1); }
-.row.live button { background: color-mix(in srgb, var(--tone) 16%, transparent); }
+.row button:hover { background: color-mix(in srgb, var(--ink) 10%, var(--ground)); }
+.row.live button { background: color-mix(in srgb, var(--tone) 16%, var(--ground)); }
 .row.full button { align-items: flex-start; padding-top: 9px; }
 .thumb { width: 26px; --artwork-radius: 2px; }
 .full .thumb { width: 40px; }
@@ -160,8 +161,9 @@ const visibleMarks = computed(() => marks.value.filter(mark => mark.top >= 22 &&
 .row.live .row-artist { display: none; }
 .line .row-text { font-size: 13px; }
 .on-air-tag { display: flex; align-items: center; gap: 8px; flex: none; font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--tone); }
-.row-time { flex: none; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
-.log-message { padding: 16px 12px; font-size: 14px; color: var(--muted); background: var(--surface); }
+/* A row ends at its top edge and starts at its bottom edge, so the start time sits at the bottom. */
+.row-time { flex: none; align-self: flex-end; padding-bottom: 4px; font-family: var(--font-mono); font-size: 11px; line-height: 1; color: var(--muted); }
+.log-message { padding: 16px 12px; font-size: 14px; color: var(--muted); background: var(--row); }
 .fade { position: absolute; inset: auto 0 0; height: 140px; background: linear-gradient(to bottom, transparent, var(--ground)); pointer-events: none; }
 
 .guide-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; padding: 18px 0 0 92px; font-size: 15px; color: var(--muted); }
