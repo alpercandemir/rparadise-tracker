@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -26,12 +27,16 @@ import org.springframework.context.annotation.Profile;
 @Slf4j
 public class SongTrackerScheduler {
 
+    /** Longest wait between polls during a song; stays well inside the 180-second freshness alert. */
+    private static final Duration MAX_POLL_WAIT = Duration.ofSeconds(90);
+
     private final RadioParadiseClient radioParadiseClient;
     private final SongService songService;
     private final MeterRegistry meterRegistry;
     private final List<RadioParadiseChannel> channels;
     private final Map<String, SongKey> lastSongKeyByChannel = new HashMap<>();
     private final Map<String, AtomicLong> lastSuccessfulPollByChannel = new HashMap<>();
+    private final Map<String, Long> nextPollByChannel = new HashMap<>();
 
     public SongTrackerScheduler(
             RadioParadiseClient radioParadiseClient,
@@ -58,8 +63,15 @@ public class SongTrackerScheduler {
         log.debug("Checking current songs on all channels...");
 
         for (RadioParadiseChannel channel : channels) {
-            pollChannel(channel.id());
+            if (isPollDue(channel.id())) {
+                pollChannel(channel.id());
+            }
         }
+    }
+
+    private boolean isPollDue(String channelId) {
+        return meterRegistry.config().clock().wallTime()
+                >= nextPollByChannel.getOrDefault(channelId, 0L);
     }
 
     private void registerChannelMetrics(String channelId) {
@@ -101,6 +113,7 @@ public class SongTrackerScheduler {
             lastSuccessfulPollByChannel
                     .get(channelId)
                     .set(meterRegistry.config().clock().wallTime());
+            nextPollByChannel.put(channelId, nextPollAt(currentSong.get()));
             outcome = "success";
         } catch (InvalidSongMetadataException e) {
             log.warn("Skipping invalid song metadata on channel {}: {}", channelId, e.getMessage());
@@ -123,6 +136,16 @@ public class SongTrackerScheduler {
                             "outcome",
                             outcome));
         }
+    }
+
+    /** When the current song should end, or sooner in case the broadcast changes mid-song. */
+    private long nextPollAt(RadioParadiseResponse song) {
+        long now = meterRegistry.config().clock().wallTime();
+        if (song.getPlayTimeMillis() == null || song.getDurationMillis() == null) {
+            return now;
+        }
+        long songEnd = song.getPlayTimeMillis() + song.getDurationMillis();
+        return Math.min(songEnd, now + MAX_POLL_WAIT.toMillis());
     }
 
     private void saveSongIfChanged(String channelId, RadioParadiseResponse song) {

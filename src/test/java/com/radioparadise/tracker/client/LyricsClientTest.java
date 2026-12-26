@@ -17,6 +17,7 @@ class LyricsClientTest {
     int detailCalls;
     int historyCalls;
     String query;
+    String userAgent;
 
     @BeforeEach void start() throws Exception {
         status = 200;
@@ -27,6 +28,7 @@ class LyricsClientTest {
         server.createContext("/siteapi.php", exchange -> {
             detailCalls++;
             query = exchange.getRequestURI().getRawQuery();
+            userAgent = exchange.getRequestHeaders().getFirst("User-Agent");
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(status, bytes.length);
@@ -59,6 +61,7 @@ class LyricsClientTest {
         assertThat(result.source()).isEqualTo("https://radioparadise.com/music/song/12");
         assertThat(query).isEqualTo("file=music::song&song_id=12");
         assertThat(historyCalls).isZero();
+        assertThat(userAgent).startsWith("RadioParadiseTracker/");
     }
     @Test void resolvesLegacySongsAgainstCachedHistoryByExactRecordingMetadata() {
         var result = client.find(null, "Artist & Friend", "Title?", "Album", "1");
