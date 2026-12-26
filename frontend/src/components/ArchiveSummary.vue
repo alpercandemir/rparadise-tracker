@@ -4,7 +4,7 @@
     <h2 id="archive-title" class="section-title">Everything heard so far</h2>
 
     <dl class="figures">
-      <div><dt>distinct tracks across the three mixes</dt><dd>{{ format(summary.totalTracks) }}</dd></div>
+      <div><dt>tracks, counted once for each mix that played them</dt><dd>{{ format(summary.totalTracks) }}</dd></div>
       <div v-if="totalPlays"><dt>plays logged, one row per broadcast</dt><dd>{{ format(totalPlays) }}</dd></div>
       <div v-if="historyStartedAt"><dt>first play on record: {{ firstPlay }}</dt><dd>{{ firstYear }}</dd></div>
     </dl>

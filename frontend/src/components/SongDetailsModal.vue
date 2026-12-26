@@ -117,13 +117,13 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.song-dialog { position: fixed; margin: auto; width: min(1040px, calc(100% - 2rem)); max-height: 92dvh; padding: 0; border: 1px solid var(--line-strong); border-radius: 0; color: var(--ink); background: var(--ground); color-scheme: dark; box-shadow: 0 32px 120px #000a; --artwork-radius: 0; --artwork-bg: #1d1c19; --artwork-fallback-bg: #1d1c19; --artwork-fallback-ink: var(--muted); }
-.song-dialog[open] { animation: rise .4s cubic-bezier(.2, .7, .2, 1) both; }
+.song-dialog { position: fixed; margin: auto; width: min(1040px, calc(100% - 2rem)); max-height: 92dvh; padding: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 0; color: var(--ink); background: var(--ground); color-scheme: dark; box-shadow: 0 32px 120px #000a; --artwork-radius: 0; --artwork-bg: #1d1c19; --artwork-fallback-bg: #1d1c19; --artwork-fallback-ink: var(--muted); }
+.song-dialog[open] { display: flex; flex-direction: column; animation: rise .4s cubic-bezier(.2, .7, .2, 1) both; }
 .song-dialog::backdrop { background: rgba(10, 10, 9, .82); backdrop-filter: blur(4px); }
-.detail-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 12px 10px 28px; border-bottom: 1px solid var(--line); }
+.detail-bar { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 12px 10px 28px; border-bottom: 1px solid var(--line); }
 .close-button { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); background: none; color: var(--ink); font-size: 15px; font-weight: 500; cursor: pointer; }
 .close-button:hover { border-color: var(--ink); }
-.detail-scroll { overflow-y: auto; max-height: calc(92dvh - 66px); padding: 32px 28px 40px; overscroll-behavior: contain; }
+.detail-scroll { min-height: 0; overflow-y: auto; padding: 32px 28px 40px; overscroll-behavior: contain; }
 .overview { display: grid; grid-template-columns: minmax(220px, 400px) 1fr; gap: 40px; align-items: start; }
 .large-cover { width: 100%; }
 .summary { display: flex; flex-direction: column; min-width: 0; }
@@ -151,7 +151,7 @@ h3 { font-family: var(--font-display); font-stretch: 72%; font-weight: 800; font
 @media (max-width: 720px) {
   .song-dialog { width: calc(100% - 1rem); max-height: 96dvh; }
   .detail-bar { padding-left: 16px; }
-  .detail-scroll { max-height: calc(96dvh - 66px); padding: 20px 16px 32px; }
+  .detail-scroll { padding: 20px 16px 32px; }
   .overview { grid-template-columns: 1fr; gap: 24px; }
   .large-cover { max-width: 360px; }
 }

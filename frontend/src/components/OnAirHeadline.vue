@@ -3,12 +3,9 @@
     <p class="kicker">On air now · {{ formatOnAirDate(now) }}</p>
     <h1 id="on-air-title">
       <template v-if="live.length">
-        <span v-for="(entry, index) in live" :key="entry.id" class="title-group">
-          <button type="button" :style="{ color: entry.channel.tone }"
-            :aria-label="`${entry.song.title} by ${entry.song.artist} on the ${entry.channel.name}, view details`"
-            @click="$emit('select-song', entry.song)">{{ entry.song.title }}</button>
-          <span v-if="index < live.length - 1" class="slash" aria-hidden="true">/</span>
-        </span>
+        <button v-for="entry in live" :key="entry.id" type="button" :style="{ color: entry.channel.tone }"
+          :aria-label="`${entry.song.title} by ${entry.song.artist} on the ${entry.channel.name}, view details`"
+          @click="$emit('select-song', entry.song)">{{ entry.song.title }}</button>
       </template>
       <template v-else>Off air</template>
     </h1>
@@ -47,14 +44,12 @@ const joiner = index => {
 .headline { padding: 56px 0 48px; }
 .kicker { margin-bottom: 22px; }
 h1 {
-  display: flex; flex-wrap: wrap; column-gap: .22em;
+  display: flex; flex-wrap: wrap; column-gap: .4em;
   font-family: var(--font-display); font-stretch: 72%; font-weight: 800; font-size: clamp(44px, 7.2vw, 108px);
   line-height: .9; letter-spacing: -.01em; text-transform: uppercase;
 }
-.title-group { display: inline-flex; gap: .22em; }
 h1 button { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
 h1 button:hover { text-decoration: underline; text-underline-offset: .08em; text-decoration-thickness: .04em; }
-.slash { color: #4d4a43; }
 .deck { max-width: 860px; margin-top: 26px; font-size: 22px; line-height: 1.45; color: var(--muted); }
 .deck strong { font-weight: 400; color: var(--ink); }
 @media (max-width: 640px) {

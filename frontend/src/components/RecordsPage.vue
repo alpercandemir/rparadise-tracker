@@ -58,7 +58,7 @@
       </div>
     </form>
 
-    <div class="table-toolbar">
+    <div ref="results" class="table-toolbar">
       <p class="range" aria-live="polite">{{ loading ? `Loading ${entryLabel}…` : pageRange(page) + ' ' + entryLabel }}</p>
       <div class="toolbar-actions">
         <label class="rows">Rows
@@ -127,9 +127,9 @@
     </div>
 
     <nav class="pagination" :aria-label="unified ? 'Songs pages' : 'Records pages'">
-      <button class="control" type="button" :disabled="loading || state.page === 0" @click="change({ page: state.page - 1 })"><span aria-hidden="true">←</span> Previous</button>
+      <button class="control" type="button" :disabled="loading || state.page === 0" @click="goToPage(state.page - 1)"><span aria-hidden="true">←</span> Previous</button>
       <span class="page-count">Page {{ (state.page + 1).toLocaleString('en-US') }} of {{ Math.max(page.totalPages, 1).toLocaleString('en-US') }}</span>
-      <button class="control" type="button" :disabled="loading || state.page + 1 >= page.totalPages" @click="change({ page: state.page + 1 })">Next <span aria-hidden="true">→</span></button>
+      <button class="control" type="button" :disabled="loading || state.page + 1 >= page.totalPages" @click="goToPage(state.page + 1)">Next <span aria-hidden="true">→</span></button>
     </nav>
   </section>
 </template>
@@ -159,6 +159,7 @@ const loading = ref(false)
 // While a new page loads, the old rows stay (dimmed) only if they have the same columns.
 const loadedTab = ref(null)
 const error = ref('')
+const results = ref(null)
 let request = 0
 let controller
 
@@ -188,6 +189,11 @@ function change(patch) {
   const nextHash = recordsHash(state.value)
   if (window.location.hash === nextHash) loadPage()
   else window.location.hash = nextHash
+}
+
+function goToPage(page) {
+  change({ page })
+  results.value.scrollIntoView()
 }
 
 function applyFilters() {
@@ -289,7 +295,7 @@ tbody tr:hover td { background: var(--surface); }
 .col-track { width: 34%; min-width: 260px; }
 .col-album { width: 22%; }
 .col-date { width: 1%; white-space: nowrap; }
-.col-year, .col-playCount { font-family: var(--font-mono); font-size: 13px; }
+td.col-year, td.col-playCount { font-family: var(--font-mono); font-size: 13px; }
 td.col-playCount { color: var(--ink); font-size: 14px; }
 .track { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .cover-button { flex: none; padding: 0; border: 0; background: none; cursor: pointer; }
