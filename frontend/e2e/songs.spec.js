@@ -1,0 +1,37 @@
+import { expect, test } from './fixtures.js'
+
+test('Songs keeps combined statistics through reload and history navigation', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Songs' }).click()
+    await expect(page.getByText('1–3 of 3 songs')).toBeVisible()
+    await page.getByRole('button', { name: 'Last 30 days' }).click()
+    await expect(page.getByRole('heading', { name: 'New discoveries' })).toBeVisible()
+    await expect(page.getByText('1–2 of 2 songs')).toBeVisible()
+    const hash = new URL(page.url()).hash
+    await page.getByRole('button', { name: 'Drift', exact: true }).click()
+    await expect(page).toHaveURL('/song/11' + hash)
+    await page.reload()
+    const dialog = page.getByRole('dialog', { name: 'Drift' })
+    await expect(dialog).toContainText('combined statistics')
+    await expect(dialog).toContainText('3:05')
+    await expect(dialog.getByText('17', { exact: true })).toBeVisible()
+    await page.goBack()
+    await expect(dialog).toHaveCount(0)
+    await expect(page).toHaveURL('/' + hash)
+    await expect(page.getByRole('button', { name: 'Last 30 days' })).toHaveAttribute('aria-pressed', 'true')
+    await page.goForward()
+    await expect(dialog).toBeVisible()
+})
+
+test('a fresh direct song address opens the original mix and closes onto On air', async ({ page }) => {
+    await page.goto('/song/11')
+    const dialog = page.getByRole('dialog', { name: 'Drift' })
+    await expect(dialog).toContainText('Main Mix')
+    await expect(dialog.getByText('12', { exact: true })).toBeVisible()
+    await page.reload()
+    await expect(page).toHaveTitle(/Drift by The Pines/)
+    await dialog.getByRole('button', { name: 'Close song details' }).click()
+    await expect(page).toHaveURL('/#/')
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Drift')
+})

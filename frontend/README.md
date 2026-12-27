@@ -18,9 +18,9 @@ setup, and deployment instructions.
   channel filters. Different albums remain separate.
 - **Records — All tracks** (`/#/records`): searchable, sortable track records
   with artwork, metadata, first/last heard times, and play counts per mix.
-- **Records — Playback history** (`/#/records?tab=plays`): individual observed
-  plays with mix and date filters. History starts with collection; earlier
-  broadcasts are not reconstructed.
+- **Records — Playback history** (`/#/records?tab=plays`): individual
+  plays with mix and date filters. Each row identifies a tracker observation
+  or an imported Radio Paradise broadcast. Gaps can remain.
 - **Song details**: select a song from the headline, a cover, a log row, a list, chart track, or Records
   title/artwork to open large artwork, listening statistics (combined in Songs,
   channel-specific elsewhere), how often the song comes round on average,
@@ -163,6 +163,16 @@ ground, hairline rules instead of cards, square covers, Archivo condensed for
 display type and JetBrains Mono for times and labels.
 
 ## Visual checks and screenshots
+
+Run `task test:browser:install` once after frontend installation, then
+`task test:browser` from the repository root. The [browser verification guide](../docs/VERIFY.md#inspect-the-browser)
+explains how to watch a journey and inspect screenshots and failure traces.
+Keep the Node service tests alongside these browser checks.
+
+Preserve the [programme guide design](../README.md#design) and shared tokens
+above. Keep all three logs aligned on desktop. On phones, switching mix must
+change the cover and timeline together. Keep names and pressed states visible
+so the mix can be identified without relying on colour.
 
 Check desktop and 390px / 320px mobile layouts. Page content should not scroll
 sideways; Records keeps wide columns inside its labeled table scroller. Confirm

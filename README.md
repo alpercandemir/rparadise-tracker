@@ -118,10 +118,10 @@ The interface reads like a printed programme guide rather than a dashboard of ca
 - **Songs** (`/#/songs`): browse all songs independently of channels. Matching artist/title/album entries appear once, with combined play counts and earliest/latest observed times. Search, sort, and paginate the full library; different albums remain separate.
 - **New Discoveries**: On air previews the six newest songs first observed in the last 30 days. “View all discoveries” opens `/#/songs?discovery=30d`, with search, sorting, and pagination. Discovery uses the earliest tracked play across channels, not the release date; a later appearance on another channel does not make an old song new again.
 - **Records → All Tracks** (`/#/records`): search by track, artist, or album; filter by channel; sort columns; and choose 25, 50, or 100 rows per page.
-- **Records → Playback History** (`/#/records?tab=plays`): browse individual observed plays and filter by calendar dates in your timezone. Filters, sorting, and pagination are preserved in the URL.
+- **Records → Playback History** (`/#/records?tab=plays`): browse individual plays and filter by calendar dates in your timezone. Filters, sorting, and pagination are preserved in the URL.
 - **Song details**: select artwork or a title to see larger artwork, listening statistics, duration, and a link to the song's Radio Paradise page. **Copy link** copies its `/song/{id}` address, which opens the song on its own mix. Songs retains combined statistics; Records and On air tracks show channel-specific statistics.
 
-History records when the tracker first observed a play, within its polling interval. Earlier broadcasts are not reconstructed, and downtime can leave gaps. See the [Records API guide](docs/records-api.md) for query parameters and storage details.
+Observed plays use the time the tracker first saw them, within its polling interval. Imported broadcasts use the station's timestamps. Downtime can leave gaps. See the [Records API guide](docs/records-api.md) for query parameters and storage details.
 
 ## Quick Start
 
@@ -139,6 +139,8 @@ From the repository root, run `task` or `task --list` to see the available comma
 | Local frontend (Node.js 24) | `task frontend:install`, then `task dev:frontend` |
 | Backend verification, frontend tests, and frontend build | `task check` |
 | PostgreSQL integration tests (Docker required) | `task test:postgres` |
+| Backend, frontend, scripts and both disposable PostgreSQL suites | `task check:full` |
+| Browser journeys with synthetic data | `task test:browser:install` once, then `task test:browser` |
 
 For local development, stop the containerized backend if it is running, start
 PostgreSQL, and run the backend and frontend in separate terminals. Run
@@ -387,7 +389,11 @@ update/backfill.
 
 ## Development guidelines and checks
 
-Java changes follow the repository's [coding guidelines](AGENTS.md). Keep existing API behavior, transaction boundaries,
+Start with the [product principles](docs/PRODUCT.md) and [security boundaries](docs/SECURITY.md).
+Use the [verification guide](docs/VERIFY.md) to select checks, inspect browser screenshots
+and collect evidence for [independent review](REVIEW.md).
+
+Java changes follow the repository's [coding guidelines](docs/java-coding-guidelines.md). Keep existing API behavior, transaction boundaries,
 cache semantics, and collector metrics intact when refactoring.
 
 Run the backend checks with Java 25:

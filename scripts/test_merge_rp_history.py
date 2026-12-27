@@ -105,6 +105,23 @@ class MergePostgresTest(unittest.TestCase):
         self.assertEqual("2026-01-01 00:00:21+00|", self.database.query(
             "SELECT observed_at,rp_source_key FROM playback_event;"))
 
+    def test_simultaneous_observation_on_another_mix_does_not_absorb_a_broadcast(self):
+        broadcast = playback()
+        self.stage([broadcast])
+        observed = copy.deepcopy(broadcast)
+        observed["channel"] = "1"
+        observed["data"]["chan"] = 1
+        self.observe(observed, "2026-01-01T00:00:21Z")
+
+        self.assertEqual({"imported": 1}, self.merge()["outcomes"])
+        self.assertEqual(0, self.merge()["new_source_rows"])
+        self.assertEqual("0|1|true|2026-01-01 00:00:00+00\n1|1|false|2026-01-01 00:00:21+00",
+                         self.database.query("""
+                             SELECT s.channel, s.play_count, (p.rp_source_key IS NOT NULL)::text, p.observed_at
+                             FROM song s JOIN playback_event p ON p.song_id = s.id AND p.channel = s.channel
+                             ORDER BY s.channel;
+                         """))
+
     def test_conflicting_references_and_missing_metadata_are_held_for_review(self):
         first = playback()
         variant = copy.deepcopy(first)

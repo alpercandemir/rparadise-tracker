@@ -51,6 +51,16 @@ tasks:
     cmds:
       - npm --prefix frontend test
 
+  test:browser:install:
+    desc: Install Chromium for the frontend browser tests
+    cmds:
+      - npm --prefix frontend run test:browser:install
+
+  test:browser:
+    desc: Build the dashboard and run Playwright with local fixtures
+    cmds:
+      - npm --prefix frontend run test:browser
+
   test:scripts:
     desc: Run Python unit tests for history scripts
     cmds:
