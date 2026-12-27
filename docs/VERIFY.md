@@ -35,13 +35,18 @@ If the skill is unavailable, ask the agent to follow `docs/VERIFY.md` directly.
 suites. Avoid repeating covered steps. Neither target runs Playwright, builds
 the CI ARM64 image or performs the protected base-branch overlay.
 
-**Database isolation.** Use only the two [records](../scripts/test-records-postgres.sh)
+**Database isolation.** For database suites, use only the two [records](../scripts/test-records-postgres.sh)
 and [history](../scripts/test-import-rp-history-postgres.sh) test wrappers via
 Task or Bash. They create and remove PostgreSQL 17 containers. Start with no
 inherited datasource overrides, active backfill profile or database test flags.
 Never manually enable those flags or supply an existing database or container.
 Use synthetic fixtures and stub providers. If Docker is unavailable, report
 the missing proof. Ordinary Maven and Python runs skip database-only cases.
+
+To look at a change in the running app, use the
+[run driver](../.claude/skills/run-rparadise-tracker/SKILL.md). It is also allowed:
+it creates its own disposable PostgreSQL 17 container, seeds synthetic rows and
+stubs every provider. It adds evidence and does not replace a suite above.
 
 ## Check behavior
 
