@@ -19,6 +19,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
@@ -816,6 +817,23 @@ class RecordsPostgresTest {
     }
 
     @Test
+    void cachedHistoryForTheSameCalendarDateIsIsolatedByTimeZone() {
+        Song track = songs.save(song("Overnight", "0"));
+        Instant before = Instant.parse("2026-11-01T03:59:59Z");
+        Instant after = Instant.parse("2026-11-02T04:59:59Z");
+        for (Instant time : List.of(before, after)) {
+            plays.save(PlaybackEvent.builder().song(track).channel("0").observedAt(time).build());
+        }
+        String path = "/api/records/plays?from=2026-11-01&to=2026-11-01&timeZone=";
+        assertThat(items(get(path + "UTC"))).extracting(row -> row.get("playedAt"))
+                .containsExactly(before.toString());
+        assertThat(items(get(path + "America/New_York"))).extracting(row -> row.get("playedAt"))
+                .containsExactly(after.toString());
+        assertThat(items(get(path + "UTC"))).extracting(row -> row.get("playedAt"))
+                .containsExactly(before.toString());
+    }
+
+    @Test
     void dashboardEndpointsAlsoReturnUnambiguousUtcTimestamps() {
         songs.save(song("UTC dashboard", "1"));
         for (String path : List.of("/api/songs", "/api/songs/recent", "/api/songs/most-played", "/api/songs/channel/1")) {
@@ -861,6 +879,37 @@ class RecordsPostgresTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM (SELECT s.id FROM song s JOIN playback_event p ON p.song_id=s.id GROUP BY s.id HAVING s.first_played <> min(p.observed_at) OR s.last_played <> max(p.observed_at) OR s.play_count <> count(*)) mismatches", Long.class)).isZero();
         assertThat(jdbc.queryForList("SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND ((table_name='song' AND column_name IN ('first_played','last_played')) OR (table_name='playback_event' AND column_name='observed_at'))", String.class))
                 .containsExactlyInAnyOrder("timestamp with time zone", "timestamp with time zone", "timestamp with time zone");
+    }
+
+    @Test
+    void rejectedPlaybackInsertRollsBackTheReturningSongAndAllowsExactlyOneRetry() {
+        Song original = service.saveOrUpdateSong(response("A"), "0");
+        Song current = service.saveOrUpdateSong(response("B"), "0");
+        // Fail the event insert without an outer transaction that could mask a missing service transaction.
+        jdbc.execute("ALTER TABLE playback_event ADD CONSTRAINT reject_test_play CHECK (channel <> '0') NOT VALID");
+        try {
+            assertThatThrownBy(() -> service.saveOrUpdateSong(response("A"), "0"))
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasStackTraceContaining("reject_test_play");
+        } finally {
+            jdbc.execute("ALTER TABLE playback_event DROP CONSTRAINT reject_test_play");
+        }
+
+        Song unchanged = songs.findById(original.getId()).orElseThrow();
+        assertThat(unchanged.getPlayCount()).isOne();
+        assertThat(unchanged.getLastPlayed()).isEqualTo(original.getLastPlayed());
+        assertThat(plays.count()).isEqualTo(2);
+        assertThat(plays.findFirstByChannelOrderByObservedAtDescIdDesc("0").orElseThrow()
+                .getSong().getId()).isEqualTo(current.getId());
+
+        service.saveOrUpdateSong(response("A"), "0");
+        service.saveOrUpdateSong(response("A"), "0");
+        var latest = plays.findFirstByChannelOrderByObservedAtDescIdDesc("0").orElseThrow();
+        assertThat(plays.count()).isEqualTo(3);
+        assertThat(latest.getSong().getId()).isEqualTo(original.getId());
+        assertThat(latest.getSong().getPlayCount()).isEqualTo(2);
+        assertThat(latest.getSong().getFirstPlayed()).isEqualTo(original.getFirstPlayed());
+        assertThat(latest.getSong().getLastPlayed()).isEqualTo(latest.getObservedAt());
     }
 
     @Test

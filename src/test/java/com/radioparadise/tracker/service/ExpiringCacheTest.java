@@ -26,6 +26,31 @@ class ExpiringCacheTest {
     }
 
     @Test
+    void slowLoadStillGetsTheFullTtlAfterCompletion() {
+        AtomicLong time = new AtomicLong();
+        var cache = new ExpiringCache<String, Integer>(1, Duration.ofSeconds(30), time::get);
+        cache.get("slow", () -> {
+            time.addAndGet(Duration.ofSeconds(12).toNanos());
+            return 1;
+        });
+        time.addAndGet(Duration.ofSeconds(29).toNanos());
+        assertThat(cache.get("slow", () -> 2)).isOne();
+        time.addAndGet(Duration.ofSeconds(1).toNanos());
+        assertThat(cache.get("slow", () -> 2)).isEqualTo(2);
+    }
+
+    @Test
+    void evictionKeepsARecentlyReadEntry() {
+        var cache = new ExpiringCache<String, Integer>(2, Duration.ofSeconds(30), () -> 0L);
+        cache.get("a", () -> 1);
+        cache.get("b", () -> 2);
+        assertThat(cache.get("a", () -> 9)).isOne();
+        cache.get("c", () -> 3);
+        assertThat(cache.get("a", () -> 9)).isOne();
+        assertThat(cache.get("b", () -> 4)).isEqualTo(4);
+    }
+
+    @Test
     void failuresDoNotPoisonCache() {
         var cache = new ExpiringCache<String, Integer>(2, Duration.ofSeconds(30));
         assertThatThrownBy(

@@ -1,0 +1,56 @@
+import { expect, test } from './fixtures.js'
+
+test('track search and mix filters survive pagination, reload and sorting', async ({ page, radio }) => {
+    await page.goto('/#/records')
+    await expect(page.getByText('1–25 of 29 tracks')).toBeVisible()
+    await page.getByRole('searchbox').fill('Echo')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page.getByText('1–25 of 26 tracks')).toBeVisible()
+    await page.getByRole('button', { name: 'Mellow' }).click()
+    await expect(page.getByRole('button', { name: 'Mellow' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByText('26–26 of 26 tracks')).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('table')).toContainText('Echo 26')
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled()
+    await expect(page.getByRole('searchbox')).toHaveValue('Echo')
+    expect(Object.fromEntries(radio.requests.at(-1).searchParams)).toMatchObject({
+        q: 'Echo', channel: '1', page: '1', size: '25', sort: 'relevance'
+    })
+    await page.getByRole('button', { name: 'Previous' }).click()
+    await expect(page.getByText('1–25 of 26 tracks')).toBeVisible()
+    const sort = page.getByRole('button', { name: 'Track', exact: true })
+    await sort.click()
+    await expect(page.getByRole('row').nth(1)).toContainText('Echo 01')
+    await sort.click()
+    await expect(page.getByRole('row').nth(1)).toContainText('Echo 26')
+    expect(Object.fromEntries(radio.requests.at(-1).searchParams)).toMatchObject({ sort: 'title', direction: 'desc' })
+    await page.getByRole('button', { name: 'RockIt!' }).click()
+    await expect(page.getByRole('heading', { name: 'No matching tracks' })).toBeVisible()
+})
+
+test('history sends the local date and zone, shows provenance and opens the song ID', async ({ page, radio }) => {
+    await page.goto('/#/records')
+    await page.getByRole('tab', { name: 'Playback history' }).click()
+    await expect(page.getByText('1–5 of 5 plays')).toBeVisible()
+    await page.getByRole('button', { name: 'Mellow' }).click()
+    await expect(page.getByText('1–3 of 3 plays')).toBeVisible()
+    await page.getByLabel('From', { exact: true }).fill('2026-11-01')
+    await page.getByLabel('To', { exact: true }).fill('2026-11-01')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    const table = page.getByRole('table')
+    await expect(page.getByText('1–2 of 2 plays')).toBeVisible()
+    expect(Object.fromEntries(radio.requests.at(-1).searchParams)).toMatchObject({
+        from: '2026-11-01', to: '2026-11-01', timeZone: 'America/New_York', channel: '1'
+    })
+    await expect(table).toContainText('23:26:00')
+    await expect(table).toContainText('01 Nov 2026')
+    await expect(table).toContainText('Observed')
+    await expect(table).toContainText('Broadcast')
+    const hash = new URL(page.url()).hash
+    await table.getByRole('button', { name: 'Still' }).click()
+    await expect(page).toHaveURL('/song/22' + hash)
+    await expect(page.getByRole('dialog')).toContainText('Mellow Mix')
+    await page.keyboard.press('Escape')
+    await expect(page).toHaveURL('/' + hash)
+})
