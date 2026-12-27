@@ -1,6 +1,6 @@
 # Radio Paradise Tracker — Agent Context Router
 
-Continuous tracker and dashboard for Radio Paradise's Main, Mellow, and Rock mixes (Java 25 / Spring Boot 4 / PostgreSQL backend, Vue 3 / Vite frontend, Python history scripts, Prometheus/Grafana/Loki observability).
+Continuous tracker and dashboard for Radio Paradise's Main, Mellow, and RockIt! mixes (Java 25 / Spring Boot 4 / PostgreSQL backend, Vue 3 / Vite frontend, Python history scripts, Prometheus/Grafana/Loki observability).
 
 ## Repository Map & Context Routing
 
@@ -13,10 +13,13 @@ Continuous tracker and dashboard for Radio Paradise's Main, Mellow, and Rock mix
 | Observability & runbooks | `observability/`, `compose.observability.yaml` | [docs/observability.md](docs/observability.md), [observability/README.md](observability/README.md) |
 | Deployment & CI | `.github/workflows/`, `compose*.yaml`, `Dockerfile` | [README.md — Deploy to a server](README.md#deploy-to-a-server) |
 | Overview & setup | `README.md`, `Taskfile.yml` | [README.md](README.md) |
+| Product decisions & trust boundaries | All areas | [Product principles](docs/PRODUCT.md), [security boundaries](docs/SECURITY.md) |
+| Behavioral verification & maintenance | Tests, skills, routines | [Verification guide](docs/VERIFY.md), [report-only routines](docs/ROUTINES.md) |
 
 ## Standard Verification Commands
 
-Use [Taskfile.yml](Taskfile.yml) (or the underlying native commands directly):
+Use `$repo-verify` in Codex or `/repo-verify` in Claude Code to select checks by change and behavior.
+Run [Taskfile.yml](Taskfile.yml) tasks or the underlying native commands directly.
 
 - **Fast local verification (no Docker):** `task check`
   - Runs `./mvnw -B -ntp verify`, `npm --prefix frontend test`, and `npm --prefix frontend run build`.
@@ -27,6 +30,7 @@ Use [Taskfile.yml](Taskfile.yml) (or the underlying native commands directly):
   - `task test:postgres:import` (`bash scripts/test-import-rp-history-postgres.sh`) — required for history import/archive changes.
   - Never point Postgres integration tests at an existing application database; the scripts create disposable containers.
 - **Full CI-parity verification (requires Docker):** `task check:full`
+- **Browser journeys (separate):** `task test:browser:install` once, then `task test:browser` for UI behavior.
 
 ## Hard Invariants & High-Risk Boundaries
 
@@ -38,6 +42,12 @@ See [docs/architecture.md](docs/architecture.md) for the full risk-tier table. A
 - **Immutable SQL migrations:** Never rewrite an already-applied SQL migration in `scripts/migrations/` solely for style.
 - **Java style:** When editing Java under `src/`, follow [docs/java-coding-guidelines.md](docs/java-coding-guidelines.md) (4-space indentation, explicit imports, shallow control flow, no unrequested dependencies or Checkstyle/formatter plugins).
 - **Protected governance & deploy paths:** `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.github/workflows/protected-verify.yml`, `.github/CODEOWNERS`, `AGENTS.md`, and `scripts/migrations/` are High-risk. Do not weaken, delete, or skip failing tests or CI checks to make a change pass.
+
+## Code Review Rules
+
+- Follow [REVIEW.md](REVIEW.md). Review original intent, the raw diff including new files, relevant contracts and verification evidence independently.
+- Prioritize data integrity, transaction and checkpoint ordering, query and cache costs, and observable regressions. Cite the trigger, impact and missing proof.
+- Preserve human approval, ownership and protected verification. Keep automated findings advisory.
 
 ## Repo Memory & Pruning Cadence
 
