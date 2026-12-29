@@ -2,6 +2,7 @@
 
 import http.client
 import os
+import threading
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,6 +22,17 @@ history.http = SimpleNamespace(
     client=SimpleNamespace(HTTPSConnection=FixtureConnection, HTTPException=http.client.HTTPException)
 )
 history.Provider.__init__.__defaults__ = (0,)
+
+real_wait = threading.Event.wait
+
+
+def short_wait(self, timeout=None):
+    # The worker pauses between polls and retries with Event.wait. Scenarios wait for the
+    # result in real time, so run those pauses ten times faster. None still waits forever.
+    return real_wait(self, None if timeout is None else timeout / 10)
+
+
+threading.Event.wait = short_wait
 
 
 def mail_connection(host, timeout):
