@@ -137,6 +137,86 @@ class FetchTest(unittest.TestCase):
         with patch.object(history, "request", side_effect=replies):
             return self.api.history("0", CLOCK - timedelta(hours=1), CLOCK, [])
 
+    def refresh(self, page, cache=None):
+        if cache is None:
+            cache = [b.record for b in broadcasts()]
+        with patch.object(self.api, "page", return_value=({"song": page}, "new")) as request:
+            result = self.api.history("0", CLOCK - timedelta(hours=1), CLOCK, cache)
+            request.assert_called_once()
+            return result
+
+    def test_refresh_preserves_canonical_keys_and_overlap_with_rating_and_time_changes(self):
+        cached = self.fetch(self.rows[:3], self.rows[3:])
+        page = copy.deepcopy(self.rows[:3])
+        page[1].update(listener_rating=7, ratings_num=49, ratings_dist=[2, 47])
+        page[1]["play_time"] -= 500
+        page[2]["play_time"] += 499
+        result = self.refresh(page, [b.record for b in cached])
+        self.assertEqual([b.record for b in cached], [b.record for b in result])
+        for b in result:
+            self.assertEqual(b.key, history.importer.source_play(b.record, "0")[0])
+        # A sequence of individually small adjustments cannot move the reference clock.
+        page[1]["play_time"] -= 1
+        with self.assertRaisesRegex(history.Incomplete, "changed_source"):
+            self.refresh(page, [b.cache_record() for b in result])
+
+    def test_refresh_rejects_material_edits_and_conflicting_events(self):
+        row = self.rows[1]
+        for edit in [
+            dict(play_time=row["play_time"] + 501),
+            dict(event="1005"), dict(song_id="700"), dict(album="Other"),
+            dict(artist="Other"), dict(duration="200000"), dict(year="1999"),
+            dict(unknown=True), dict(listener_rating=9, title="Other"),
+            dict(play_time=self.rows[2]["play_time"]),
+        ]:
+            with self.subTest(edit=edit), self.assertRaises(history.Incomplete):
+                self.refresh([self.rows[0], dict(row, **edit), self.rows[2]])
+        with self.assertRaises(history.Incomplete):
+            self.refresh([self.rows[0], row, dict(row, ratings_num=2)])
+        # Replacing the newest event and nudging its timestamp must not hide
+        # the missing cached event behind two otherwise compatible rows.
+        other = dict(self.rows[0], event="1006", play_time=self.rows[0]["play_time"] + 1)
+        with self.assertRaisesRegex(history.Incomplete, "changed_source"):
+            self.refresh([other, *self.rows[1:3]])
+
+    def test_ratings_only_and_exact_reversion_keep_the_original_record(self):
+        page = copy.deepcopy(self.rows[:3])
+        page[1].update(listener_rating=8, ratings_num=4, ratings_dist=[1, 3])
+        original = broadcasts()[-2]
+        rated = self.refresh(page)
+        self.assertEqual(original, rated[-2])
+        self.assertEqual(original, self.refresh(self.rows[:3], [b.cache_record() for b in rated])[-2])
+
+    def test_refresh_checks_both_sides_of_settlement_and_near_miss(self):
+        page = copy.deepcopy(self.rows[:3])
+        page[1]["play_time"] += 500
+        data = self.refresh(page)
+        _, a, _, c, d, e = data
+        rows = [observation(a), observation(d)]
+        _, gaps = policy.classify(data, rows, {}, rows[-1], d.at + timedelta(minutes=10), 10, a.at)
+        self.assertEqual("settling", gaps[0].reason)
+        self.assertEqual("ambiguous_observation", policy.match(c, d, [observation(c, 300.1)], None))
+        imported = dict(observation(d, 0), rp_source_key=d.key)
+        self.assertEqual("missing", policy.match(c, d, [imported], None))
+        self.assertEqual("imported", policy.match(d, e, [imported], None))
+        foreign = dict(imported, rp_source_key="bad")
+        self.assertEqual("ambiguous_observation", policy.match(c, d, [foreign], None))
+        self.assertEqual("ambiguous_event", policy.match(d, e, [foreign], None))
+
+    def test_refresh_cannot_move_an_observation_between_two_broadcasts(self):
+        page = copy.deepcopy(self.rows[:3])
+        page[1]["play_time"] += 500
+        result = self.refresh(page)
+        c, d, e = result[-3:]
+        row = observation(d, 0.2)
+        self.assertEqual("ambiguous_observation", policy.match(c, d, [row], None))
+        self.assertEqual("ambiguous_observation", policy.match(d, e, [row], None))
+        self.assertEqual("matched_observation", policy.match(d, e, [observation(d, 1)], None))
+        self.assertEqual("missing", policy.match(c, d, [], None))
+        # A later page can reuse D as part of the cache without fetching D again.
+        restored = history.Broadcast.from_cache(d.cache_record(), "0")
+        self.assertEqual("ambiguous_observation", policy.match(restored, e, [row], None))
+
     def test_cursor_and_channel_guards(self):
         for pages in [
             (self.rows[:3], self.rows[2:]),

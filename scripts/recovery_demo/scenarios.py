@@ -1,9 +1,12 @@
 """Additional checks driven through the disposable Compose project."""
 
 import concurrent.futures
+import json
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
+
+from recovery_demo.fixtures import playlist
 
 
 def task(lab, command, fail=False, *extra):
@@ -298,7 +301,66 @@ def uncertain_delivery(lab):
     lab.verify()
 
 
+def playlist_refresh(lab):
+    before = lab.snapshot()
+    lab.start("observe")
+    lab.done(1)
+    lab.received(1, "proposal")
+    assert lab.snapshot() == before
+    songs = playlist()
+    e, d, c = songs["0"][:3]
+    e["ratings_num"] = 17
+    d["play_time"] -= 499
+    c["play_time"] += 500
+    c.update(listener_rating=8, ratings_dist=[2, 3])
+    lab.write("playlist", json.dumps(songs))
+    lab.control("auto")
+    lab.done(2)
+    lab.received(2, "Recovered")
+    lab.verify()
+    after = lab.snapshot()
+    c["ratings_dist"] = [3, 3]
+    lab.write("playlist", json.dumps(songs))
+    lab.tick(15)
+    lab.done(3)
+    assert lab.sql("select count(*) from recovery.runs where state='complete'") == "3"
+    assert lab.sql("select count(*) from recovery.incident where resolved is null") == "0"
+    assert lab.sql("select count(*) from recovery.outbox") == "2"
+    assert lab.snapshot() == after
+    print("Rating and time refresh preserved original keys, two repairs, no replay.")
+
+
+def unsafe_refresh(lab):
+    # D was observed just after its original start. A 500 ms shift crosses it.
+    lab.sql("""with d as (
+        update song set first_played='2026-12-10 12:12:00.250Z',last_played='2026-12-10 12:12:00.250Z'
+        where channel='0' and title='D' returning id,first_played)
+        update playback_event p set observed_at=d.first_played from d where p.song_id=d.id""")
+    before = lab.snapshot()
+    lab.start("observe")
+    lab.done(1)
+    lab.received(1, "proposal")
+    songs = playlist()
+    songs["0"][1]["song_id"] = "999"
+    lab.write("playlist", json.dumps(songs))
+    lab.control("auto")
+    lab.done(2)
+    lab.received(2, "Monitoring degraded")
+    assert lab.sql("select error from recovery.coverage where channel='0'") == "changed_source"
+    assert lab.snapshot() == before
+    songs = playlist()
+    songs["0"][1]["play_time"] += 500
+    lab.write("playlist", json.dumps(songs))
+    lab.tick(15)
+    lab.done(3)
+    assert lab.sql("select reason from recovery.incident where state='review'") == "ambiguous_observation"
+    assert lab.snapshot() == before
+    assert lab.sql("select count(*) from recovery.applied") == "0"
+
+
 CASES = {
+    "playlist_refresh": playlist_refresh,
+    "unsafe_refresh": unsafe_refresh,
     "default_000form": express_retry,
     "000form_smtp_fallback": smtp_fallback,
     "uncertain_delivery": uncertain_delivery,

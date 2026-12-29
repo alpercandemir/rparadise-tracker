@@ -6,7 +6,7 @@ import importlib.util
 import json
 import random
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,6 +23,8 @@ archive = load("archive-rp-history")
 importer = load("import-rp-history")
 CHANNELS = {**archive.CHANNELS, "2": "RockIt!"}
 MINUTE = timedelta(minutes=1)
+MAX_TIME_SHIFT = timedelta(milliseconds=500)
+REFRESH_FIELDS = frozenset({"listener_rating", "ratings_num", "ratings_dist", "play_time"})
 MAX_BYTES = 2_000_000
 MAX_ROWS = 2000
 MAX_PAGES = 16
@@ -51,6 +53,7 @@ class Broadcast:
     at: datetime
     duration: int
     valid: bool
+    refreshed_at: datetime
 
     @classmethod
     def parse(cls, record, channel):
@@ -68,7 +71,47 @@ class Broadcast:
             and "\x00" not in importer.canonical(record)
             and "\\u0000" not in importer.canonical(record)
         )
-        return cls(record, key, datetime.fromisoformat(record["broadcast_at"]), ms, valid)
+        at = datetime.fromisoformat(record["broadcast_at"])
+        return cls(record, key, at, ms, valid, at)
+
+    @classmethod
+    def from_cache(cls, record, channel):
+        # Timing uncertainty belongs to the cache only, never to archive provenance.
+        if "refreshed_at" not in record:
+            return cls.parse(record, channel)
+        original = record.copy()
+        refreshed_at = datetime.fromisoformat(original.pop("refreshed_at"))
+        return cls.parse(original, channel).with_refresh_time(refreshed_at)
+
+    def cache_record(self):
+        if self.refreshed_at == self.at:
+            return self.record
+        return dict(self.record, refreshed_at=self.refreshed_at.isoformat())
+
+    def with_refresh_time(self, at):
+        if abs(at - self.at) > MAX_TIME_SHIFT:
+            raise Incomplete("changed_source")
+        return replace(self, refreshed_at=at)
+
+    def reconcile(self, fresh):
+        # Keep the exact first payload, station time and importer key together.
+        # Compare every refresh to that baseline so small shifts cannot accumulate.
+        if fresh.key == self.key:
+            return self.with_refresh_time(self.at)
+        if not self.valid or not fresh.valid or self.stable_data() != fresh.stable_data():
+            raise Incomplete("changed_source")
+        return self.with_refresh_time(fresh.at)
+
+    def stable_data(self):
+        return importer.canonical({k: v for k, v in self.record["data"].items() if k not in REFRESH_FIELDS})
+
+    @property
+    def earliest(self):
+        return min(self.at, self.refreshed_at)
+
+    @property
+    def latest(self):
+        return max(self.at, self.refreshed_at)
 
     @property
     def event(self):
@@ -81,6 +124,14 @@ class Broadcast:
     @property
     def end(self):
         return self.at + timedelta(milliseconds=self.duration or 1_200_000)
+
+    @property
+    def earliest_end(self):
+        return self.earliest + (self.end - self.at)
+
+    @property
+    def latest_end(self):
+        return self.latest + (self.end - self.at)
 
     def matches(self, row):
         return row["channel"] == self.record["channel"] and (
@@ -157,12 +208,13 @@ class Provider:
 
     def history(self, channel, start, now, cache):
         # Join a previously validated contiguous suffix only on a full canonical overlap.
-        old = [Broadcast.parse(r, channel) for r in cache]
-        by_event = {b.event: b for b in old}
-        by_at = {b.at: b for b in old}
+        old = [Broadcast.from_cache(r, channel) for r in cache]
+        cached_events = {b.event for b in old}
+        if len(cached_events) != len(old) or any(a.latest >= b.earliest for a, b in zip(old, old[1:])):
+            raise Incomplete("changed_source")
+        unmatched = len(old)
         found, cursor = [], None
         seen = set()
-        joined = False
         for _ in range(MAX_PAGES):
             url = archive.request_url(channel, cursor)
             page, checksum = self.page(url)
@@ -175,32 +227,37 @@ class Provider:
                     b = Broadcast.parse(row, channel)
                     if "\\u0000" in importer.canonical(row):
                         raise Incomplete("invalid_history")
-                    if b.at > now or (found and b.at > found[-1].at):
+                    if b.at > now:
                         raise Incomplete("unordered_time")
+                    # The intersection must be a contiguous sequence of events.
+                    # Time proximity alone cannot identify a replacement record.
+                    if b.event in cached_events:
+                        if not unmatched or old[unmatched - 1].event != b.event:
+                            raise Incomplete("changed_source")
+                        unmatched -= 1
+                        b = old[unmatched].reconcile(b)
+                    elif unmatched and b.at <= old[-1].latest:
+                        raise Incomplete("changed_source")
                     if b.key in seen:
                         raise Incomplete("duplicate_boundary")
+                    if found and b.latest > found[-1].earliest:
+                        raise Incomplete("unordered_time")
                     seen.add(b.key)
-                    for previous in (by_event.get(b.event), by_at.get(b.at)):
-                        if previous and previous.key != b.key:
-                            raise Incomplete("changed_source")
                     found.append(b)
                 cursor = found[-1].event
             except (KeyError, TypeError, ValueError, OverflowError) as error:
                 raise Incomplete("invalid_history") from error
-            if found[0].end + MINUTE < now:
+            if found[0].earliest_end + MINUTE < now:
                 raise Incomplete("stale_history")
-            if found[-1].at <= start:
+            if found[-1].latest <= start:
                 break
-            if not joined and old and len(found) >= 2 and all(b.event in by_event for b in found[-2:]):
-                overlap = [b.key for b in old if found[-1].at <= b.at <= found[-2].at]
-                if overlap != [found[-1].key, found[-2].key]:
-                    raise Incomplete("changed_source")
-                suffix = [b for b in old if b.at < found[-1].at]
+            if unmatched and len(old) - unmatched >= 2:
+                suffix = old[:unmatched]
                 found.extend(reversed(suffix))
                 seen.update(b.key for b in suffix)
+                unmatched = 0
                 cursor = found[-1].event
-                joined = True
-                if found[-1].at <= start:
+                if found[-1].latest <= start:
                     break
             if len(found) > MAX_ROWS:
                 raise Incomplete("row_limit")
@@ -208,10 +265,12 @@ class Provider:
             raise Incomplete("row_limit")
         result = list(reversed(found))
         # Evidence must cover the transition, including the lower boundary.
-        while len(result) > 1 and result[1].at < start:
+        while len(result) > 1 and result[1].latest < start:
             result.pop(0)
-        if any(b.at > a.end + MINUTE for a, b in zip(result, result[1:])):
+        if any(a.latest >= b.earliest for a, b in zip(result, result[1:])):
+            raise Incomplete("changed_source")
+        if any(b.latest > a.earliest_end + MINUTE for a, b in zip(result, result[1:])):
             raise Incomplete("source_hole")
-        if result[0].at > start:
+        if result[0].latest > start:
             raise PartialHistory(result)
         return result
