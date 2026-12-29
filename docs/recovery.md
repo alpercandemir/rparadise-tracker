@@ -332,7 +332,14 @@ Unresolved evidence, unsent mail, transition history and provenance remain.
 then passes that tested image to the existing publish job on successful main
 pushes. [Deploy](../.github/workflows/deploy.yml) keeps the existing main
 ancestry check, production environment, serialization and SSH checks.
-Automatic scope compares the installed app SHA and the approved revision.
+An automatic release first compares its commit with the last one released.
+If only files that never reach an image or the host changed, such as docs, tests
+or CI, it ends without asking for approval or restarting anything. The worker then
+keeps reporting the earlier revision. The [scope script](../scripts/recovery-release-target.sh)
+lists those files, and any unlisted file counts as shipped. If the last release failed, was
+rejected or did not record its commit, the release goes ahead. Manual releases
+and rollbacks always run.
+Automatic scope then compares the installed app SHA and the approved revision.
 A mixed release updates and smoke-tests the app first. A worker-only release
 skips the app, proxy, database and recording retry installation.
 

@@ -25,8 +25,49 @@ concurrency:
   queue: max
 
 jobs:
-  deploy:
+  # Runs before the approval. Manual releases and rollbacks skip this comparison.
+  changes:
     if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      scope: ${{ steps.compare.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare with the commit in production
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Trust only a successful latest release that recorded its commit. Otherwise deploy.
+          api="repos/$GITHUB_REPOSITORY/deployments"
+          id=$(gh api "$api?environment=production&per_page=1" --jq '.[0].id // empty') || id=""
+          url=$(gh api "$api/${id:-none}/statuses?per_page=1" \
+            --jq '.[0] | select(.state == "success") | .environment_url // empty') || url=""
+          released=${url##*/commit/}
+          scope=$(bash scripts/recovery-release-target.sh "$released" "$IMAGE_SHA")
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Production: ${released:-unknown}. Candidate: $IMAGE_SHA. Release needed: $scope." |
+            tee -a "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: changes
+    # If the comparison fails, ask for approval as usual.
+    if: >-
+      !cancelled() && needs.changes.outputs.scope != 'none' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.conclusion == 'success' &&
@@ -34,7 +75,10 @@ jobs:
         github.event.workflow_run.head_branch == 'main' &&
         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
-    environment: production
+    environment:
+      name: production
+      # The next release compares against this commit. A manual worker release leaves the app behind.
+      url: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.image_sha }}${{ inputs.target == 'worker' && '#worker' || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -80,6 +124,8 @@ jobs:
             if [[ -z $REQUESTED ]]; then
               image=$("${remote[@]}" "cd '${DEPLOY_DIR}' && sudo docker compose -f compose.yaml ps --format '{{.Image}}' app")
               scope=$(bash scripts/recovery-release-target.sh "${image##*:sha-}" "$(git rev-parse HEAD)")
+              # The app is current, but an earlier worker rollout may not have finished.
+              if [[ $scope == none ]]; then scope=worker; fi
             fi
           else
             echo "Worker intentionally disabled on host." >> "$GITHUB_STEP_SUMMARY"

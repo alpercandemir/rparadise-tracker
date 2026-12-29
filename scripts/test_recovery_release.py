@@ -108,13 +108,82 @@ class RolloutTest(unittest.TestCase):
         self.assertIn("No verified rollback", output)
         self.assertIn(" stop ", commands)
 
-    def test_mixed_and_worker_only_selection(self):
-        self.stub("git", '#!/bin/bash\nif [[ $1 == diff ]]; then exit "$DIFF"; fi\nexit 0\n')
-        for diff, scope in (("0", "worker"), ("1", "mixed")):
-            result = subprocess.check_output(
-                ["bash", str(HERE / "recovery-release-target.sh"), OLD, NEW],
-                cwd=self.root,
-                env={**self.env, "DIFF": diff},
-                text=True,
-            )
-            self.assertEqual(scope, result.strip())
+    def git(self, *args):
+        identity = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
+        return subprocess.check_output(
+            ["git", *identity, *args], cwd=self.root, env=self.env, text=True
+        ).strip()
+
+    def commit(self, parent, *paths):
+        self.git("checkout", "-q", "--detach", parent)
+        for path in paths:
+            file = self.root / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(path)
+        self.git("add", "-f", "--", *paths)
+        self.git("commit", "-q", "-m", "change")
+        return self.git("rev-parse", "HEAD")
+
+    def scope(self, old, new):
+        return subprocess.check_output(
+            ["bash", str(HERE / "recovery-release-target.sh"), old, new],
+            cwd=self.root,
+            env=self.env,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+
+    def test_release_scope(self):
+        self.git("init", "-q")
+        self.git("commit", "-q", "--allow-empty", "-m", "base")
+        base = self.git("rev-parse", "HEAD")
+        for scope, paths in {
+            "none": (
+                "AGENTS.md",
+                "docs/recovery.md",
+                ".github/workflows/ci.yml",
+                "src/test/java/SongTest.java",
+                "frontend/e2e/songs.spec.js",
+                "frontend/src/services/api.test.js",
+                "scripts/recovery_demo/run.py",
+                "scripts/test_recovery.py",
+                "scripts/check-investigation-compose.sh",
+                "scripts/investigation/agent.py",
+                "scripts/investigation-ops.sh",
+                "Dockerfile.investigation",
+                "compose.investigation-key-env.yaml",
+            ),
+            "worker": (
+                "scripts/recovery/scan.py",
+                "scripts/recovery/advisory.py",
+                "scripts/rollout-recovery.sh",
+                "compose.recovery.yaml",
+                "Dockerfile.recovery",
+                ".github/workflows/deploy.yml",
+            ),
+            "mixed": (
+                "src/main/java/Song.java",
+                "frontend/src/App.vue",
+                "Dockerfile",
+                "compose.production.yaml",
+                "scripts/import-rp-history.py",
+                "scripts/migrations/2026-12-29-investigation.sql",
+                "unlisted.txt",
+            ),
+        }.items():
+            for path in paths:
+                with self.subTest(path=path):
+                    self.assertEqual(scope, self.scope(base, self.commit(base, path)))
+        worker = self.commit(base, "README.md", "scripts/recovery/scan.py")
+        self.assertEqual("worker", self.scope(base, worker))
+        app = self.commit(worker, "pom.xml")
+        self.assertEqual("mixed", self.scope(base, app))
+        # Later commits cannot hide a change that was never released.
+        docs = self.commit(app, "docs/recovery.md")
+        self.assertEqual("mixed", self.scope(base, docs))
+        self.assertEqual("none", self.scope(app, docs))
+        self.assertEqual("none", self.scope(app, app))
+        # Unknown, partial, missing and newer releases never count as current.
+        for old in ("", base[:12], base + "#worker", "b" * 40, docs):
+            with self.subTest(old=old):
+                self.assertEqual("mixed", self.scope(old, app))
