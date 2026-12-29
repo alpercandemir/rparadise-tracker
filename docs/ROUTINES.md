@@ -53,8 +53,9 @@ revision it came from. Use a previous report when available for comparison.
 
 ### Optional GitHub Actions proposal
 
-A separate, manually dispatched browser workflow could produce repeatable
-evidence for the third routine. Use a trusted revision, a hosted runner,
+The `browser` job in CI keeps its report only on failure. A separate, manually
+dispatched browser workflow could produce repeatable evidence for the third
+routine, including passing runs. Use a trusted revision, a hosted runner,
 read-only repository contents, Node 24 and `npm --prefix frontend ci`. Install
 Chromium with its Linux prerequisites using the locked Playwright CLI, run
 `npm --prefix frontend run test:browser` and retain the report with the tested
