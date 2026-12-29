@@ -221,6 +221,11 @@ It requires operator setup and starts in observe mode by default.
 by default. Verify the recipient once. Authenticated SMTP is optional as a
 fallback or as the sole delivery method.
 
+Run `task investigation:demo` to compare synthetic Main gaps using an isolated
+database, local telemetry and captured mail. The optional
+[incident investigator](docs/investigation.md) is disabled by default. It provides
+advisory findings and a weekly summary. Gemini access requires a separate opt-in.
+
 ## Deploy to a server
 
 Use a Linux VM with Docker/Compose and a domain whose DNS records point to that VM. A 4 GB RAM VM is a reasonable starting point for this stack. Clone this repository onto the server and copy `.env.example` to `.env`. Set:

@@ -33,6 +33,10 @@ Concise architectural map for Radio Paradise Tracker. For API query contracts se
    - PostgreSQL transaction advisory lock `(127935, hashtext(channel))` protects both writers before reading playback or song state. The scheduler still advances its in-memory key only after commit. Keep the [compatibility gate and rollback order](recovery.md#prepare-a-host) when changing either writer.
    - A fresh transaction verifies the committed keys, aggregates and checkpoint before recording success and enqueuing mail. PostgreSQL holds control revisions, pending work, coverage, the outbox and weekly history.
 
+8. **Optional advisory investigation (`scripts/investigation/`, `compose.investigation.yaml`)**
+   - A separate login reads bounded recovery views. A local SQLite volume owns claims, observations and budgets. Only the investigator can receive an explicitly enabled Gemini key.
+   - The existing dispatcher reads a versioned, read-only projection and checks live incident identity before delivery. See the [runbook](investigation.md) for operating boundaries, offline verification and rollback.
+
 ## Risk Tiers & Change Boundaries
 
 | Risk Tier | Paths / Areas | Why | Required Proof |

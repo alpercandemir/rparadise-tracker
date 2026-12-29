@@ -1,0 +1,8 @@
+services:
+  investigation-worker:
+    secrets: [gemini_api_key]
+    environment:
+      GEMINI_API_KEY_FILE: /run/secrets/gemini_api_key
+secrets:
+  gemini_api_key:
+    file: ${GEMINI_API_KEY_FILE:?Set the existing host file path}

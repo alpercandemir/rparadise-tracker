@@ -34,6 +34,8 @@ replay_pid*
 # Recovery bytecode and operator-only installation state.
 /scripts/recovery/__pycache__/
 /scripts/recovery_demo/__pycache__/
+/scripts/investigation/__pycache__/
+/.investigation-enabled
 /.recovery-enabled
 /.recovery-image
 /.recovery-rollout.lock

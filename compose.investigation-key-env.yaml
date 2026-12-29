@@ -1,0 +1,4 @@
+services:
+  investigation-worker:
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Export the existing key for this Compose process}

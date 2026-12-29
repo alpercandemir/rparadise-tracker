@@ -175,3 +175,56 @@ tasks:
     cmds:
       - python3 -m unittest discover -s scripts -p 'test_recovery*.py' -v
       - bash scripts/test-import-rp-history-postgres.sh --recovery --faults
+      - task: investigation:test
+
+  investigation:demo:
+    desc: Exercise synthetic investigations against isolated PostgreSQL, telemetry and mail sinks
+    cmds:
+      - bash scripts/test-import-rp-history-postgres.sh --recovery --investigation
+
+  investigation:test:
+    desc: Verify investigation policy, SDK transport, grants, handoff and delivery without providers
+    cmds:
+      - python3 -m unittest discover -s scripts -p 'test_investigation*.py' -v
+      - bash scripts/check-investigation-compose.sh
+      - bash scripts/test-import-rp-history-postgres.sh --recovery --investigation --faults
+
+  investigation:eval:
+    desc: Compare synthetic offline decisions and held-out outcomes
+    cmds:
+      - cd scripts && python3 -m investigation eval
+
+  investigation:replay:
+    desc: Replay one synthetic case offline
+    env:
+      CASE: '{{.CASE | default "pressure"}}'
+    cmds:
+      - cd scripts && python3 -m investigation replay --case "$CASE"
+
+  investigation:internal:
+    internal: true
+    env:
+      RECOVERY_TARGET: '{{.TARGET | default "local"}}'
+      RECOVERY_PROJECT: '{{.PROJECT | default ""}}'
+      INCIDENT: '{{.INCIDENT | default ""}}'
+      ALLOW_PAID_SYNTHETIC: '{{.ALLOW_PAID_SYNTHETIC | default ""}}'
+    cmds:
+      - bash scripts/investigation-ops.sh {{.ACTION}}
+
+  investigation:status:
+    desc: Inspect the running investigation worker
+    cmds:
+      - task: investigation:internal
+        vars: {ACTION: status}
+
+  investigation:report:
+    desc: Read a stored investigation by incident ID
+    cmds:
+      - task: investigation:internal
+        vars: {ACTION: report}
+
+  investigation:eval-paid:
+    desc: Explicit opt-in only, evaluate fixed synthetic cases with Gemini
+    cmds:
+      - task: investigation:internal
+        vars: {ACTION: eval-paid}

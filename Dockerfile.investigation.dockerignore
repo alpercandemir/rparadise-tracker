@@ -1,0 +1,10 @@
+*
+!scripts/
+scripts/*
+!scripts/investigation/
+!scripts/recovery/
+scripts/recovery/*
+!scripts/recovery/requirements.txt
+!scripts/recovery/advisory.py
+!scripts/recovery/__init__.py
+**/__pycache__/

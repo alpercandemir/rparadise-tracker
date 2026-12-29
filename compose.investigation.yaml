@@ -1,0 +1,43 @@
+# Optional overlay. Neither the base stack nor a recovery-only release needs it.
+services:
+  recovery-worker:
+    environment:
+      INVESTIGATION_ENABLED: ${INVESTIGATION_ENABLED:-false}
+    volumes:
+      - investigation-feed:/handoff:ro
+  investigation-worker:
+    image: ${INVESTIGATION_IMAGE:-rparadise-investigation:local}
+    build:
+      context: .
+      dockerfile: Dockerfile.investigation
+    profiles: [investigation]
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    cpus: 0.50
+    pids_limit: 24
+    logging:
+      driver: json-file
+      options: {max-size: "2m", max-file: "2"}
+    volumes:
+      - investigation-private:/private
+      - investigation-feed:/handoff
+    secrets: [investigation_password]
+    environment:
+      INVESTIGATION_ENABLED: ${INVESTIGATION_ENABLED:-false}
+      INVESTIGATION_GEMINI_ENABLED: ${INVESTIGATION_GEMINI_ENABLED:-false}
+      INVESTIGATION_POLL_SECONDS: ${INVESTIGATION_POLL_SECONDS:-60}
+      INVESTIGATION_MAX_REQUESTS_PER_INCIDENT: ${INVESTIGATION_MAX_REQUESTS_PER_INCIDENT:-6}
+      INVESTIGATION_MAX_REQUESTS_PER_DAY: ${INVESTIGATION_MAX_REQUESTS_PER_DAY:-30}
+      INVESTIGATION_PRICE_MODEL: ${INVESTIGATION_PRICE_MODEL:-}
+      INVESTIGATION_INPUT_USD_PER_MILLION: ${INVESTIGATION_INPUT_USD_PER_MILLION:-}
+      INVESTIGATION_OUTPUT_USD_PER_MILLION: ${INVESTIGATION_OUTPUT_USD_PER_MILLION:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+secrets:
+  investigation_password:
+    file: ./.secrets/investigation_password
+volumes:
+  investigation-private:
+  investigation-feed:
