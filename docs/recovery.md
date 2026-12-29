@@ -25,7 +25,9 @@ worker and use the history wrapper to create uniquely named, internal-only
 Compose networks. They mount a fake clock and provider routing only in the
 fixture, create disposable PostgreSQL 17 and verify STARTTLS using a temporary
 certificate. No operator credentials, published ports or live playlists are
-needed. The harness prints the captured messages and removes the project.
+needed. Four scenarios run at a time, each in its own project. The harness prints
+a scenario's log and captured messages when it ends, and removes its project. After
+a failure it starts no new scenarios.
 
 | Fixed fixture on 10 December 2026 UTC | Expected evidence |
 | --- | --- |
