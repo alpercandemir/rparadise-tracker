@@ -14,5 +14,9 @@ case "$target" in
 esac
 echo "Recovery environment=$target project=$project" >&2
 worker_compose() {
-    docker compose -p "$project" "${options[@]}" --profile recovery "$@"
+    local files=("${options[@]}")
+    if [[ $target == production && -f .investigation-enabled ]]; then
+        files+=(-f compose.investigation.yaml)
+    fi
+    docker compose -p "$project" "${files[@]}" --profile recovery "$@"
 }

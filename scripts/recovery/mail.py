@@ -6,7 +6,7 @@ import ssl
 from datetime import timedelta, timezone
 from email.message import EmailMessage
 
-from . import config, formexpress, mail_http
+from . import config, findings, formexpress, mail_http
 from .config import Refused
 from .db import admitted, guard, one, scalar
 from .history import CHANNELS, digest
@@ -30,7 +30,9 @@ def probe(cfg):
             formexpress.prepare()
         except mail_http.Rejected as error:
             if not cfg.use_smtp:
-                raise Refused("Auto blocked. Check mail provider availability or use observe") from error
+                raise Refused(
+                    "Auto blocked. Check mail provider availability or use observe"
+                ) from error
         if not cfg.use_smtp:
             return
     try:
@@ -62,11 +64,25 @@ def transmit(cfg, subject, body, token, check):
     return "smtp", None
 
 
-def enqueue(db, token, kind, title, body, now, incident=None):
+def enqueue(db, token, kind, title, body, now, incident=None, *, investigation=None):
+    values = (token, incident, kind, "[Radio Paradise] " + title, body[:3500], now, now)
+    if investigation is not None:
+        from psycopg.types.json import Jsonb
+
+        # Replace obsolete unsent content without resetting backoff or attempts.
+        db.execute(
+            """insert into recovery.outbox as o
+            (token,incident,kind,subject,body,created,due,investigation)
+            values(%s,%s,%s,%s,%s,%s,%s,%s) on conflict(token) do update set
+            subject=excluded.subject,body=excluded.body,investigation=excluded.investigation,suppressed=null
+            where o.sent is null and not o.exhausted and o.investigation is distinct from excluded.investigation""",
+            (*values, Jsonb(investigation)),
+        )
+        return
     db.execute(
         """insert into recovery.outbox(token,incident,kind,subject,body,created,due)
                   values(%s,%s,%s,%s,%s,%s,%s) on conflict do nothing""",
-        (token, incident, kind, "[Radio Paradise] " + title, body[:3500], now, now),
+        values,
     )
 
 
@@ -79,7 +95,10 @@ def stamp(instant, cfg):
 def notify(db, cfg, item, kind, now, mode):
     ident = item["id"]
     prior = scalar(
-        db, "select exists(select from recovery.outbox where incident=%s and sent is not null)", ident
+        db,
+        "select exists(select from recovery.outbox where incident=%s and sent is not null "
+        "and kind not like 'investigation-%%')",
+        ident,
     )
     if kind == "resolved" and not prior:
         return
@@ -149,16 +168,42 @@ def deliver(db, cfg, revision, refreshing=False):
             db,
             """select o.*,i.state from recovery.outbox o left join recovery.incident i
                          on i.id=o.incident where sent is null and suppressed is null and not exhausted
-                         and due<=%s and (not %s or o.kind in ('verified','failed'))
+                         and o.kind not like 'investigation-%%' and due<=%s and (not %s or o.kind in ('verified','failed'))
                          order by created,token limit 1""",
             now,
             refreshing,
         )
+        advisory = False
+        if not row and not refreshing and findings.enabled():
+            feed = findings.current_feed(db, now)
+            if not feed or feed["revision"] != revision:
+                return
+            guard(db, revision)
+            findings.enqueue_next(db, cfg, feed, now, enqueue)
+            row = one(
+                db,
+                """select * from recovery.outbox where sent is null and suppressed is null
+                and not exhausted and due<=%s and kind like 'investigation-%%'
+                order by (kind like 'investigation-correction-%%' or kind like 'investigation-%%-committed_mismatch') desc,
+                created,token limit 1""",
+                now,
+            )
+            advisory = True
         if not row:
             return
         current = guard(db, revision)
-        if row["incident"] and (
-            row["state"] != row["kind"] or (row["kind"] == "proposal" and current["mode"] != "observe")
+        if advisory and not findings.deliverable(db, row, feed, now):
+            db.execute(
+                "update recovery.outbox set suppressed='superseded' where token=%s", (row["token"],)
+            )
+            return
+        if (
+            not advisory
+            and row["incident"]
+            and (
+                row["state"] != row["kind"]
+                or (row["kind"] == "proposal" and current["mode"] != "observe")
+            )
         ):
             db.execute(
                 "update recovery.outbox set suppressed='superseded' where token=%s", (row["token"],)
@@ -166,11 +211,19 @@ def deliver(db, cfg, revision, refreshing=False):
             return
         installation = scalar(db, "select installation_id from recovery.installation")
         token = digest([str(installation), row["token"]])
+
+        def check():
+            guard(db, revision)
+            if advisory and not findings.deliverable(
+                db, row, findings.current_feed(db, config.now()), config.now()
+            ):
+                raise Refused("Investigation changed")
+
         try:
-            route, _ = transmit(cfg, row["subject"], row["body"], token, lambda: guard(db, revision))
+            route, _ = transmit(cfg, row["subject"], row["body"], token, check)
         except (OSError, smtplib.SMTPException, Refused) as error:
             if isinstance(error, Refused):
-                guard(db, revision)  # A pause must not consume a delivery attempt.
+                check()  # A pause or supersession must not consume a delivery attempt.
             delay = min(3600, 30 * 2 ** min(row["attempts"], 7)) + random.randrange(15)
             with db.transaction():
                 db.execute(
@@ -218,6 +271,7 @@ def weekly(db, cfg, mode, now):
     local_start, local_end, due = calendar(cfg, now)
     start, end = (v.astimezone(timezone.utc) for v in (local_start, local_end))
     week = local_start.date()
+    feed = findings.current_feed(db, now)
     with db.transaction():
         db.execute("update recovery.runtime set next_weekly=%s", (due,))
         installed = scalar(db, "select min(changed) from recovery.transitions")
@@ -278,7 +332,11 @@ def weekly(db, cfg, mode, now):
             end,
         )
         failed = scalar(
-            db, "select count(*) from recovery.failures where occurred>=%s and occurred<%s", start, end
+            db,
+            "select count(*) from recovery.failures where occurred>=%s and occurred<%s "
+            "and token not like 'investigation-%%'",
+            start,
+            end,
         )
         missed = max(0, expected - runs["completed"] - runs["failed"])
         partial = installed > start
@@ -295,4 +353,7 @@ def weekly(db, cfg, mode, now):
             f"Mail failures {failed}.\n"
             + ("Check status, unknown coverage and delivery backlog." if bad else "No action needed.")
         )
+        if findings.enabled():
+            section = findings.weekly(findings.historical_feed(db,feed,end), start, end)
+            body += ("\n\n" + section)[: max(0, 3500 - len(body))]
         enqueue(db, "weekly-" + str(week), "weekly", f"Weekly health • {span} • {status}", body, now)

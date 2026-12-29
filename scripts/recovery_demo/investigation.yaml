@@ -1,0 +1,16 @@
+services:
+  investigation-worker:
+    restart: "no"
+    volumes:
+      - ./scripts/recovery_demo/investigation_lab.py:/worker/lab.py:ro
+      - ./scripts/recovery_demo/sdk_checks.py:/worker/sdk_checks.py:ro
+    environment:
+      INVESTIGATION_ENABLED: "true"
+    tmpfs:
+      - /tmp
+  recovery-worker:
+    environment:
+      INVESTIGATION_ENABLED: ${LAB_INVESTIGATION_ENABLED:-true}
+secrets:
+  investigation_password:
+    file: ${FIXTURES:?}/reader

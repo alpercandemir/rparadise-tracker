@@ -76,11 +76,24 @@ def status(db, cfg, incident=None):
             db,
             """select count(*) as backlog,min(created) as oldest_pending,
                         count(*) filter(where exhausted) as exhausted from recovery.outbox
-                        where sent is null and suppressed is null""",
+                        where sent is null and suppressed is null and kind not like 'investigation-%%'""",
         ),
-        "failures": scalar(db, "select count(*) from recovery.failures"),
+        "failures": scalar(
+            db, "select count(*) from recovery.failures where token not like 'investigation-%%'"
+        ),
         "last_mail_failure": one(
-            db, "select occurred, reason from recovery.failures order by occurred desc limit 1"
+            db,
+            "select occurred, reason from recovery.failures where token not like 'investigation-%%' order by occurred desc limit 1",
+        ),
+        "investigation_mail": one(
+            db,
+            """select
+            count(*) filter(where sent is not null) as accepted,
+            count(*) filter(where sent is null and suppressed is null and not exhausted) as pending,
+            count(*) filter(where suppressed is not null) as suppressed,
+            count(*) filter(where exhausted) as exhausted,
+            coalesce(sum(attempts),0) as failed_attempts
+            from recovery.outbox where kind like 'investigation-%%'""",
         ),
     }
     if incident:
@@ -88,7 +101,7 @@ def status(db, cfg, incident=None):
         if not result["incident"]:
             raise Refused("Unknown incident")
         result["mail"] = db.execute(
-            """select subject,body,sent,attempts,suppressed from recovery.outbox
+            """select kind,subject,body,sent,attempts,suppressed,exhausted from recovery.outbox
                                      where incident=%s""",
             (incident,),
         ).fetchall()

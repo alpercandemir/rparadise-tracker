@@ -310,6 +310,7 @@ def run_cases(cases, image):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--investigation", action="store_true")
     parser.add_argument("--faults", action="store_true")
     parser.add_argument("--case", nargs=2, help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -344,6 +345,9 @@ def main():
     else:
         run("docker", "tag", "rparadise-recovery:ci", env["RECOVERY_IMAGE"], env=env)
     try:
+        if args.investigation:
+            from recovery_demo.investigation_run import exercise
+            return exercise(Lab, run, env, ROOT, args.faults)
         if args.faults:
             output = run(
                 "task",

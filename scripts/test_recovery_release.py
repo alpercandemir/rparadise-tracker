@@ -91,6 +91,15 @@ class RolloutTest(unittest.TestCase):
                 self.assertIn("paused 7", output)
                 self.assertEqual(2, commands.count(" up "))
 
+    def test_optional_feed_survives_switch_and_rollback_without_key_overlay(self):
+        _, commands = self.rollout("success")
+        self.assertNotIn("compose.investigation", commands)
+        (self.root / ".investigation-enabled").touch()
+        _, commands = self.rollout("health")
+        self.assertEqual(2, sum("compose.investigation.yaml" in line and " up " in line
+                                for line in commands.splitlines()))
+        self.assertNotIn("investigation-key", commands)
+
     def test_disabled_first_and_invalid_releases(self):
         self.assertEqual("", self.rollout("disabled")[1])
         for case in ("schema", "wrong"):
