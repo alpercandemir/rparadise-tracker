@@ -30,7 +30,7 @@ Run [Taskfile.yml](Taskfile.yml) tasks or the underlying native commands directl
   - `task test:postgres:import` (`bash scripts/test-import-rp-history-postgres.sh`) — required for history import/archive changes.
   - Never point Postgres integration tests at an existing application database; the scripts create disposable containers.
 - **Full CI-parity verification (requires Docker):** `task check:full`
-- **Browser journeys (separate):** `task test:browser:install` once, then `task test:browser` for UI behavior.
+- **Browser journeys (run in CI, not in `task check:full`):** `task test:browser:install` once, then `task test:browser` for UI behavior.
 
 ## Hard Invariants & High-Risk Boundaries
 

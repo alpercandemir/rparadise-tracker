@@ -247,7 +247,7 @@ The image build runs backend unit tests and frontend checks; database integratio
 
 The latest persisted playback event per channel prevents a restart from counting the same ongoing play twice. Full replays during downtime cannot be inferred when the same track is still current after recovery.
 
-On pushes to `main`, [CI](.github/workflows/ci.yml) saves the ARM64 application image and its build provenance together in an OCI archive. After all five checks pass, the publish job verifies the archive's digest, commit and platform, then copies the image to GHCR under the commit SHA. It also publishes the recovery worker tested in that run. The [Deploy workflow](.github/workflows/deploy.yml) supports environment-approved deployments and SHA-based rollbacks.
+On pushes to `main`, [CI](.github/workflows/ci.yml) saves the ARM64 application image and its build provenance together in an OCI archive. After all six checks pass, the publish job verifies the archive's digest, commit and platform, then copies the image to GHCR under the commit SHA. It also publishes the recovery worker tested in that run. The [Deploy workflow](.github/workflows/deploy.yml) supports environment-approved deployments and SHA-based rollbacks.
 
 The optional monitoring stack and Grafana dashboards are covered in the [observability setup](observability/README.md) and [operations guide](docs/observability.md).
 

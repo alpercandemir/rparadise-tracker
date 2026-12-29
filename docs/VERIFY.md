@@ -96,9 +96,11 @@ Inspect the named PNG attachments for clipping and missing content. The
 polling test attaches the ordered API paths as **On air requests**. Failures
 also retain a screenshot and trace under `target/playwright/results/`. Open
 the trace in the report to compare DOM snapshots, console and request URLs.
-Each run replaces these artifacts. Use `--repeat-each=5` after the npm `--` to
-investigate intermittency. Keep failures visible. Do not update the public
-README screenshots as part of verification.
+Each run replaces these artifacts. CI runs the same suite in its `browser` job
+and keeps the report and traces for seven days only when it fails. Use
+`--repeat-each=5` after the npm `--` to investigate intermittency. Keep
+failures visible. Do not update the public README screenshots as part of
+verification.
 
 Vite verifies client routing. `SongPageControllerTest` separately checks
 Spring's stored-data preview, escaping and 404. Browser fixtures cannot prove
