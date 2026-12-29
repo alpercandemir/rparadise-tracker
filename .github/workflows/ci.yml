@@ -75,10 +75,38 @@ jobs:
 
   app-image:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
-      - run: docker buildx build --platform linux/arm64 --load -t rparadise-tracker:ci .
+      - name: Build the ARM64 application with provenance
+        id: build
+        uses: docker/build-push-action@v7
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
+          tags: ghcr.io/alpercandemir/rparadise-tracker:sha-${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          provenance: mode=max
+          outputs: type=oci,dest=${{ runner.temp }}/app.tar
+      # Load the runnable image locally, keeping the full OCI index for publication.
+      - name: Load the application image into Docker
+        run: |
+          skopeo copy "oci-archive:$RUNNER_TEMP/app.tar" "docker-archive:$RUNNER_TEMP/docker.tar:rparadise-tracker:ci"
+          docker load -i "$RUNNER_TEMP/docker.tar"
+          test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' rparadise-tracker:ci)" = "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: app-${{ github.sha }}
+          path: ${{ runner.temp }}/app.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
 
   # Branch protection requires "ci". A skipped dependency must not skip this check.
   ci:
@@ -96,25 +124,37 @@ jobs:
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: ci
+    needs: [ci, app-image]
     runs-on: ubuntu-24.04-arm
+    env:
+      APP_DIGEST: ${{ needs.app-image.outputs.digest }}
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-${{ github.sha }}
+          path: ${{ runner.temp }}
+      - name: Verify the application image before publication
+        shell: bash
+        run: |
+          skopeo inspect "oci-archive:$RUNNER_TEMP/app.tar" | jq -e '
+            .Digest == env.APP_DIGEST and
+            .Labels["org.opencontainers.image.revision"] == env.GITHUB_SHA and
+            .Os == "linux" and .Architecture == "arm64"'
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/arm64
-          push: true
-          tags: ghcr.io/alpercandemir/rparadise-tracker:sha-${{ github.sha }}
+      - name: Promote the exact application image tested by CI
+        run: |
+          release="ghcr.io/alpercandemir/rparadise-tracker:sha-$GITHUB_SHA"
+          skopeo copy --all --preserve-digests --digestfile "$RUNNER_TEMP/app.digest" \
+            "oci-archive:$RUNNER_TEMP/app.tar" "docker://$release"
+          test "$(cat "$RUNNER_TEMP/app.digest")" = "$APP_DIGEST"
+          echo "$release published with digest $APP_DIGEST" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/download-artifact@v4
         with:
