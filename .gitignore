@@ -31,4 +31,13 @@ replay_pid*
 /data/rp-history/
 /scripts/__pycache__/
 
+# Recovery bytecode and operator-only installation state.
+/scripts/recovery/__pycache__/
+/scripts/recovery_demo/__pycache__/
+/.recovery-enabled
+/.recovery-image
+/.recovery-rollout.lock
+/compose.recovery.yaml.next
+/observability/prometheus/recovery-targets.json
+
 # Keep Maven wrapper scripts and .mvn/wrapper/ configuration in Git.

@@ -1,0 +1,14 @@
+FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
+WORKDIR /worker
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY scripts/recovery/requirements.txt .
+RUN pip install --no-cache-dir --no-deps --only-binary=:all: -r requirements.txt \
+    && python -c "import psycopg, ssl, zoneinfo; assert ssl.create_default_context().get_ca_certs(); zoneinfo.ZoneInfo('Europe/Istanbul')"
+COPY scripts/archive-rp-history.py scripts/import-rp-history.py ./
+COPY scripts/recovery/*.py recovery/
+ARG REVISION=local
+LABEL org.opencontainers.image.revision=$REVISION
+ENV RECOVERY_REVISION=$REVISION
+USER 65534:65534
+HEALTHCHECK --interval=10s --timeout=7s --start-period=20s --retries=3 CMD ["python","-m","recovery","health"]
+CMD ["python","-m","recovery","run"]

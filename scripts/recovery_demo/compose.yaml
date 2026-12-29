@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: radioparadise
+      POSTGRES_PASSWORD: disposable
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+  fixture:
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).close()"
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    image: ${RECOVERY_IMAGE:?}
+    command: ["python","/fixtures/server.py"]
+    volumes:
+      - ./scripts/recovery_demo:/fixtures:ro
+      - ${FIXTURES:?}:/state
+  recovery-worker:
+    restart: "no"
+    stop_grace_period: 6s
+    volumes:
+      - ./scripts/recovery_demo:/fixtures:ro
+      - ${FIXTURES:?}:/state:ro
+    environment:
+      PYTHONPATH: /fixtures:/worker
+      SSL_CERT_FILE: /state/cert.pem
+      RECOVERY_LOOKBACK_HOURS: 1
+      RECOVERY_SCAN_INTERVAL_SECONDS: 10
+      RECOVERY_ALERT_AFTER_MINUTES: 1
+      RECOVERY_EMAIL_TO: operator@example.invalid
+      RECOVERY_EMAIL_FROM: worker@example.invalid
+      RECOVERY_SMTP_HOST: fixture
+      RECOVERY_SMTP_PORT: 2525
+      RECOVERY_SMTP_USER: synthetic
+secrets:
+  recovery_password:
+    file: ${FIXTURES:?}/password
+  recovery_mail_smtp:
+    file: ${FIXTURES:?}/password
+  recovery_mail_000form-smtp:
+    file: ${FIXTURES:?}/password
+networks:
+  default:
+    internal: true

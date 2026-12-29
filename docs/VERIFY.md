@@ -27,6 +27,7 @@ If the skill is unavailable, ask the agent to follow `docs/VERIFY.md` directly.
 | Java services, frontend services, scripts, Taskfile or other medium-risk changes | `task check` and `task test:scripts` | Exercise changed behavior. Add the browser suite for UI effects |
 | Persistence, transaction, query or migration | `task test:postgres` in addition to the applicable tier | Actual HTTP responses, committed rows, rollback, indexes and timestamp semantics |
 | History archive, import or reconciliation | `task test:scripts` and `task test:postgres:import` in addition to the applicable tier | Provenance, rejected inputs, retries and checkpoint preservation |
+| Recovery worker, release or shared writer lock | `task recovery:preview`, `task recovery:test`, `task recovery:demo`, `bash scripts/check-recovery-compose.sh` and `task check:full` | [Recovery evidence](recovery.md#local-proof), Java race, replay, durable pause, weekly reports and rollout failure |
 | Collector metrics or alerts | Applicable tier plus the relevant [local configuration and rule checks](../observability/README.md#configuration-validation) | Stable names and labels, failure and recovery, alert timing |
 | High-risk changes including playback, API contracts, protected governance and deployment | `task check:full`, plus browser checks for UI effects | Include a rollback note and require the applicable remote checks and human review |
 
@@ -42,6 +43,10 @@ inherited datasource overrides, active backfill profile or database test flags.
 Never manually enable those flags or supply an existing database or container.
 Use synthetic fixtures and stub providers. If Docker is unavailable, report
 the missing proof. Ordinary Maven and Python runs skip database-only cases.
+The recovery tasks use the history wrapper's `--recovery` branch. It creates a
+unique internal Compose project with its own PostgreSQL 17, synthetic playlists,
+a private HTTPS fixture for 000form Express and an SMTP sink.
+Never pass it a deployment target or an external recipient.
 
 To look at a change in the running app, use the
 [run driver](../.claude/skills/run-rparadise-tracker/SKILL.md). It is also allowed:

@@ -38,6 +38,10 @@ class PlaybackRecordingTest {
         Song song = service.saveOrUpdateSong(response("Track A"), "1");
         ArgumentCaptor<PlaybackEvent> event = ArgumentCaptor.forClass(PlaybackEvent.class);
         verify(plays).save(event.capture());
+        var order = inOrder(plays, songs);
+        order.verify(plays).lockChannel("1");
+        order.verify(plays).findFirstByChannelOrderByObservedAtDescIdDesc("1");
+        order.verify(songs).findByArtistAndTitleAndAlbumAndChannel("Artist", "Track A", "Album", "1");
         assertThat(event.getValue().getSong()).isSameAs(song);
         assertThat(event.getValue().getChannel()).isEqualTo("1");
         assertThat(event.getValue().getObservedAt()).isBetween(before, Instant.now());

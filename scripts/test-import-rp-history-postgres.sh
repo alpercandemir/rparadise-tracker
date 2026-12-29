@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ ${1:-} == --recovery ]]; then
+  shift
+  exec python3 scripts/recovery_demo/run.py "$@"
+fi
 container=$(docker run --rm -d -e POSTGRES_DB=history_import_test \
   -e POSTGRES_USER=history_import_test -e POSTGRES_PASSWORD=history_import_test postgres:17)
 trap 'docker rm -f "$container" >/dev/null' EXIT

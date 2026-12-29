@@ -39,6 +39,7 @@ public class SongService {
         requireMetadata("title", response.getTitle());
         requireMetadata("album", response.getAlbum());
 
+        playbackEventRepository.lockChannel(channel);
         // Durable checkpoint: a restart must not count the same ongoing play twice.
         var latest = playbackEventRepository.findFirstByChannelOrderByObservedAtDescIdDesc(channel);
         if (latest.isPresent()) {
