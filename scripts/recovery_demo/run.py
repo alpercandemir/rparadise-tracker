@@ -1,6 +1,7 @@
 """Run only synthetic Compose projects. No target or connection options."""
 
 import argparse
+import concurrent.futures
 import json
 import os
 import secrets
@@ -20,6 +21,8 @@ from recovery_demo import scenarios
 
 HERE = Path(__file__).parent
 MIGRATIONS = ROOT / "scripts/migrations"
+DEMOS = ("auto", "observe", "outage", "conflict", "unavailable")
+WORKERS = 4
 
 
 def run(*args, sql=None, check=True, env=None):
@@ -258,9 +261,57 @@ def demonstrate(lab, case):
         print("Auto 9 -> 11 -> 11 -> 11 events. SMTP 1 -> 1 -> 1. Checkpoint D.")
 
 
+def run_case(case, env):
+    print("Testing", case, flush=True)
+    with tempfile.TemporaryDirectory() as folder:
+        # Cases run side by side, so each one owns its containers, network and volumes.
+        lab = Lab(Path(folder), "rpdemo" + secrets.token_hex(6), env)
+        try:
+            lab.prepare()
+            if case in DEMOS:
+                demonstrate(lab, case)
+            else:
+                scenarios.CASES[case](lab)
+        except BaseException:
+            print(lab.compose("logs", "--tail", "20", "recovery-worker", "fixture", check=False))
+            raise
+        finally:
+            lab.compose("down", "-v", "--remove-orphans", "--timeout", "5")
+
+
+def spawn(case, image):
+    """Run one case in its own process and print its whole log at once."""
+    started = time.monotonic()
+    result = subprocess.run(
+        [sys.executable, "-u", __file__, "--case", case, image],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+    outcome = "FAIL" if result.returncode else "PASS"
+    print(f"{result.stdout}{outcome} {case} {time.monotonic() - started:.1f}s\n", end="", flush=True)
+    return result.returncode == 0
+
+
+def run_cases(cases, image):
+    failures = []
+
+    def attempt(case):
+        # After a failure, start nothing new but let running cases remove their containers.
+        if not failures and not spawn(case, image):
+            failures.append(case)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        list(pool.map(attempt, cases))
+    if failures:
+        sys.exit("Failed: " + ", ".join(failures))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--faults", action="store_true")
+    parser.add_argument("--case", nargs=2, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if any(
         key in os.environ
@@ -282,9 +333,12 @@ def main():
     endpoint = run("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
     if not endpoint.startswith("unix://"):
         sys.exit("A local Unix Docker socket is required")
-    project = "rpdemo" + secrets.token_hex(6)
     env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR", "DOCKER_CONFIG") if k in os.environ}
-    env["RECOVERY_IMAGE"] = project + ":fixture"
+    if args.case:
+        case, env["RECOVERY_IMAGE"] = args.case
+        run_case(case, env)
+        return
+    env["RECOVERY_IMAGE"] = "rpdemo" + secrets.token_hex(6) + ":fixture"
     if not os.environ.get("RECOVERY_CI_SAVE"):
         run("docker", "build", "-f", "Dockerfile.recovery", "-t", env["RECOVERY_IMAGE"], ".", env=env)
     else:
@@ -300,25 +354,7 @@ def main():
                 env=env,
             )
             assert "recovery-worker only" in output
-        cases = (
-            scenarios.CASES if args.faults else ("auto", "observe", "outage", "conflict", "unavailable")
-        )
-        for case in cases:
-            print("Testing", case, flush=True)
-            with tempfile.TemporaryDirectory() as folder:
-                lab = Lab(Path(folder), project, env)
-                try:
-                    lab.prepare()
-                    if args.faults:
-                        scenarios.CASES[case](lab)
-                    else:
-                        demonstrate(lab, case)
-                except BaseException:
-                    print(lab.compose("logs", "--tail", "20", "recovery-worker", "fixture", check=False))
-                    raise
-                finally:
-                    lab.compose("down", "-v", "--remove-orphans", "--timeout", "5")
-            print("PASS", case, flush=True)
+        run_cases(scenarios.CASES if args.faults else DEMOS, env["RECOVERY_IMAGE"])
     finally:
         run("docker", "image", "rm", env["RECOVERY_IMAGE"], check=False, env=env)
 
