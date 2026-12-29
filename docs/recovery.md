@@ -233,9 +233,24 @@ per scan, 16 pages per mix, 500 rows and 2 MB per response, and 2,000 rows per
 channel window. Requests start at least one second apart with finite timeouts,
 bounded jittered retries and provider cooldown. Verified cache overlap lets a
 later scan continue backward after a page limit. An inaccessible boundary,
-stale response, source hole, changed payload, unidentifiable rejection or
+stale response, source hole, conflicting payload, unidentifiable rejection or
 hard limit leaves coverage incomplete. Review long outages beyond those limits
 offline. Never run the archive merge alongside active writers.
+
+On a refresh, the worker matches the ordered sequence of RP event IDs within
+each mix. It tolerates changes to `listener_rating`, `ratings_num` and
+`ratings_dist`, plus a `play_time` adjustment of at most 500 ms from the
+original cached broadcast. The original payload, station timestamp and importer
+key stay together. Successive adjustments cannot move that reference.
+Other changes, including a different song, duration or identity, still block
+coverage with `changed_source`.
+
+An observation must belong unambiguously to the same broadcast under both
+timestamps. A play crossing a boundary holds the affected gap for review.
+The worker checks both windows for near misses and waits for the later
+settlement time. A previously imported play remains linked to its exact key.
+When coverage becomes verifiable again, an earlier warning can resolve with
+zero restored plays. This means the worker cleared the warning without a repair.
 
 A long song alone gives no evidence of loss. Distinct completed station
 broadcasts and repeated checks can establish an open interruption. The worker

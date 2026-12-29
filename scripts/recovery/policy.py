@@ -38,17 +38,41 @@ def match(b, following, observations, conflict):
         return conflict
     if not b.valid:
         return "invalid_metadata"
-    end = min(b.end + MINUTE, following.at) if following else b.end + MINUTE
+    # Count any play in either window as evidence, but accept a live match only
+    # if it is uniquely inside both. A moved boundary also affects its neighbor.
+    end = b.latest_end + MINUTE
+    certain_end = b.earliest_end + MINUTE
+    if following:
+        end = min(end, following.latest)
+        certain_end = min(certain_end, following.earliest)
+    start = b.earliest
+
+    # A verified import is pinned to its canonical broadcast. Do not also
+    # attribute it to the preceding window when the station shifts it later.
+    def belongs_to_next(row):
+        return (
+            following is not None
+            and row["rp_source_key"] == following.key
+            and row["observed_at"] == following.at
+            and following.matches(row)
+        )
+
     inside = [
-        o for o in observations if o["channel"] == b.record["channel"] and b.at <= o["observed_at"] < end
+        o for o in observations
+        if o["channel"] == b.record["channel"]
+        and start <= o["observed_at"] < end
+        and not belongs_to_next(o)
     ]
     same = [o for o in inside if b.matches(o)]
     if len(inside) == len(same) == 1:
         if same[0]["rp_source_key"]:
             return "imported" if same[0]["rp_source_key"] == b.key else "ambiguous_event"
+        if not b.latest <= same[0]["observed_at"] < certain_end:
+            return "ambiguous_observation"
         return "matched_observation" if b.duration else "missing_duration"
     if inside or any(
-        b.at - MINUTE <= o["observed_at"] < end + MINUTE and b.matches(o) for o in observations
+        start - MINUTE <= o["observed_at"] < end + MINUTE and b.matches(o)
+        for o in observations
     ):
         return "ambiguous_observation"
     if not b.duration:
@@ -74,8 +98,8 @@ def classify(history, observations, conflicts, checkpoint, now, settle, start):
                 gaps.append(group(left, pending, b, decisions, checkpoint, now, settle, observations))
                 pending = []
             left = b
-        elif result not in ("imported", "matched_observation") and (left or b.at >= start):
-            if following or b.end <= now or result != "missing":
+        elif result not in ("imported", "matched_observation") and (left or b.latest >= start):
+            if following or b.latest_end <= now or result != "missing":
                 pending.append(b)
     if pending:
         gaps.append(group(left, pending, None, decisions, checkpoint, now, settle, observations))
@@ -83,8 +107,8 @@ def classify(history, observations, conflicts, checkpoint, now, settle, start):
 
 
 def group(left, rows, right, decisions, checkpoint, now, settle, observations):
-    start = left.at if left else rows[0].at
-    stop = right.end + MINUTE if right else now
+    start = left.earliest if left else rows[0].earliest
+    stop = right.latest_end + MINUTE if right else now
     relevant = [
         tuple(str(v) for v in o.values())
         for o in observations
@@ -105,12 +129,14 @@ def group(left, rows, right, decisions, checkpoint, now, settle, observations):
     elif reason == "confirmed":
         if not right:
             reason = "open"
-        elif right.at > now - timedelta(minutes=settle):
+        elif right.latest > now - timedelta(minutes=settle):
             reason = "settling"
-        elif checkpoint["rp_source_key"] or rows[-1].at >= checkpoint["observed_at"]:
+        elif checkpoint["rp_source_key"] or rows[-1].latest >= checkpoint["observed_at"]:
             reason = "unsafe_checkpoint"
         elif any(
-            left.at <= o["observed_at"] < right.at and not left.matches(o) and not o["rp_source_key"]
+            left.earliest <= o["observed_at"] < right.latest
+            and not left.matches(o)
+            and not o["rp_source_key"]
             for o in observations
         ):
             reason = "contradictory_observation"

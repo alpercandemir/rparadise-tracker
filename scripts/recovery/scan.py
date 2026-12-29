@@ -159,7 +159,7 @@ def channel_scan(db, cfg, provider, control, channel, now, remaining, check):
         # Resume via a validated overlap. No verified watermark moves on a partial response.
         db.execute(
             "update recovery.coverage set cache=%s where channel=%s",
-            (Jsonb([b.record for b in partial.rows]), channel),
+            (Jsonb([b.cache_record() for b in partial.rows]), channel),
         )
         raise
     check()
@@ -219,7 +219,7 @@ def channel_scan(db, cfg, provider, control, channel, now, remaining, check):
         db.execute(
             """update recovery.coverage set verified_to=%s,last_success=%s,
                       error=null,cache=%s where channel=%s""",
-            (history[-1].at, now, Jsonb([b.record for b in history]), channel),
+            (history[-1].earliest, now, Jsonb([b.cache_record() for b in history]), channel),
         )
     if any(g.reason == "open" for g in gaps):
         return "open"

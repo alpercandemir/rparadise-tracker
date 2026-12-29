@@ -23,7 +23,7 @@ def tuple_json(row):
 
 def snapshot(db, channel, history, now, cfg, start):
     latest = checkpoint(db, channel)
-    low, high = history[0].at - MINUTE, history[-1].end + 2 * MINUTE
+    low, high = history[0].earliest - MINUTE, history[-1].latest_end + 2 * MINUTE
     rows = db.execute(
         """
         select p.id,p.channel,p.observed_at,p.song_id,p.rp_source_key,
@@ -52,7 +52,7 @@ def snapshot(db, channel, history, now, cfg, start):
     conflicts = {}
     by_key = {b.key: b for b in history}
     by_event = {b.event: b for b in history}
-    by_time = {b.at: b for b in history}
+    by_time = {instant: b for b in history for instant in (b.at, b.refreshed_at)}
     local = {row["id"]: row for row in rows}
     mapped = set()
     for s in staged:
@@ -64,7 +64,7 @@ def snapshot(db, channel, history, now, cfg, start):
             if b and b.key != key:
                 conflicts[b.key] = reason
         if key not in by_key:
-            if low + MINUTE <= s["broadcast_at"] <= history[-1].at and not (
+            if low + MINUTE <= s["broadcast_at"] <= history[-1].latest and not (
                 s["event_id"] in by_event or s["broadcast_at"] in by_time
             ):
                 raise Incomplete("archive_disagrees")
