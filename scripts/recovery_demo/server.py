@@ -16,6 +16,11 @@ root = Path("/state")
 
 class Playlist(BaseHTTPRequestHandler):
     def do_GET(self):
+        # The playlist server starts after both mail listeners have bound.
+        if self.path == "/health":
+            self.send_response(204)
+            self.end_headers()
+            return
         url = urlsplit(self.path)
         query = parse_qs(url.query)
         channel = query["chan"][0]
