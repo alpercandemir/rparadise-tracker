@@ -10,8 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    name: ci
+  backend:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
@@ -20,38 +19,80 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      - run: ./mvnw -B -ntp verify
+      - run: bash scripts/test-records-postgres.sh
+
+  frontend:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: ./mvnw -B -ntp verify
-      - run: bash scripts/test-records-postgres.sh
+      - run: npm ci --prefix frontend
+      - run: npm --prefix frontend test
+      - run: npm --prefix frontend run build
+
+  history:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
       - run: python3 -m unittest discover -s scripts -p 'test_archive_rp_history.py' -v
       - run: bash scripts/test-import-rp-history-postgres.sh
-      - name: Validate recovery configuration, policies and isolated worker
+
+  recovery:
+    runs-on: ubuntu-24.04-arm
+    env:
+      RECOVERY_CI_SAVE: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install verified Task binary for Linux ARM64
         env:
-          RECOVERY_CI_SAVE: "1"
+          TASK_VERSION: '3.55.0'
+          TASK_SHA256: 6dadcfe592c04b1ac4cbb3175cf4388a61e01359ce699164a2ddf441a50d36db
         run: |
-          go install github.com/go-task/task/v3/cmd/task@v3.55.0
-          export PATH="$(go env GOPATH)/bin:$PATH"
-          bash scripts/check-recovery-compose.sh
-          docker build --platform linux/arm64 -f Dockerfile.recovery --build-arg REVISION="$GITHUB_SHA" -t rparadise-recovery:ci .
-          task recovery:preview
-          task recovery:test
-          task recovery:demo
-          docker save rparadise-recovery:ci -o "$RUNNER_TEMP/worker.tar"
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/go-task/task/releases/download/v${TASK_VERSION}/task_linux_arm64.tar.gz" -o task.tar.gz
+          echo "$TASK_SHA256  task.tar.gz" | sha256sum --check -
+          mkdir task-bin
+          tar -xzf task.tar.gz -C task-bin task
+          echo "$RUNNER_TEMP/task-bin" >> "$GITHUB_PATH"
+      - run: bash scripts/check-recovery-compose.sh
+      - run: docker build --platform linux/arm64 -f Dockerfile.recovery --build-arg REVISION="$GITHUB_SHA" -t rparadise-recovery:ci .
+      - run: task recovery:preview
+      - run: task recovery:test
+      - run: task recovery:demo
+      - run: docker save rparadise-recovery:ci -o "$RUNNER_TEMP/worker.tar"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: worker-${{ github.sha }}
           path: ${{ runner.temp }}/worker.tar
           retention-days: 2
-      - run: npm ci --prefix frontend
-      - run: npm --prefix frontend test
-      - run: npm --prefix frontend run build
+
+  app-image:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - run: docker buildx build --platform linux/arm64 --load -t rparadise-tracker:ci .
+
+  # Branch protection requires "ci". A skipped dependency must not skip this check.
+  ci:
+    name: ci
+    needs: [backend, frontend, history, recovery, app-image]
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Require every job to succeed
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key)  \(.value.result)"' <<< "$JOBS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$JOBS"
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
