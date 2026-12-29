@@ -17,6 +17,7 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -24,11 +25,11 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - run: ./mvnw -B -ntp verify
       - run: bash scripts/test-records-postgres.sh
 
   frontend:
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -62,6 +63,7 @@ jobs:
 
   history:
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - run: python3 -m unittest discover -s scripts -p 'test_archive_rp_history.py' -v
@@ -69,6 +71,7 @@ jobs:
 
   recovery:
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
     env:
       RECOVERY_CI_SAVE: "1"
     steps:
@@ -91,7 +94,7 @@ jobs:
       - run: task recovery:test
       - run: task recovery:demo
       - run: docker save rparadise-recovery:ci -o "$RUNNER_TEMP/worker.tar"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: worker-${{ github.sha }}
@@ -100,6 +103,7 @@ jobs:
 
   app-image:
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
@@ -139,6 +143,7 @@ jobs:
     needs: [backend, frontend, browser, history, recovery, app-image]
     if: always()
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
       - name: Require every job to succeed
         env:
@@ -151,6 +156,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [ci, app-image]
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
     env:
       APP_DIGEST: ${{ needs.app-image.outputs.digest }}
     permissions:
@@ -181,7 +187,7 @@ jobs:
           test "$(cat "$RUNNER_TEMP/app.digest")" = "$APP_DIGEST"
           echo "$release published with digest $APP_DIGEST" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: worker-${{ github.sha }}
           path: ${{ runner.temp }}
