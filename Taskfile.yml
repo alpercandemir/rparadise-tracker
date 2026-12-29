@@ -1,6 +1,17 @@
 version: '3'
 
 tasks:
+  recovery:internal:
+    internal: true
+    env:
+      RECOVERY_TARGET: '{{.TARGET | default "local"}}'
+      RECOVERY_PROJECT: '{{.PROJECT | default ""}}'
+      RELEASE: '{{.RELEASE | default ""}}'
+      DRY_RUN: '{{.DRY_RUN | default ""}}'
+      INCIDENT: '{{.INCIDENT | default ""}}'
+    cmds:
+      - bash scripts/recovery-ops.sh {{.ACTION}}
+
   default:
     silent: true
     cmds:
@@ -100,3 +111,67 @@ tasks:
     desc: Show the last 100 lines of backend container logs
     cmds:
       - docker compose logs --tail=100 app
+
+  recovery:status:
+    desc: Recovery worker status
+    cmds:
+      - task: recovery:internal
+        vars: {ACTION: status}
+
+  recovery:logs:
+    desc: Recovery worker logs
+    cmds:
+      - task: recovery:internal
+        vars: {ACTION: logs}
+
+  recovery:pause:
+    desc: Recovery worker pause
+    cmds:
+      - task: recovery:internal
+        vars: {ACTION: pause}
+
+  recovery:resume:
+    desc: Recovery worker resume
+    cmds:
+      - task: recovery:internal
+        vars: {ACTION: resume}
+
+  recovery:observe:
+    desc: Recovery worker observe
+    cmds:
+      - task: recovery:internal
+        vars: {ACTION: observe}
+
+  recovery:auto:
+    desc: Recovery worker auto
+    cmds:
+      - task: recovery:internal
+        vars: {ACTION: auto}
+
+  recovery:scan:
+    desc: Recovery worker scan
+    cmds:
+      - task: recovery:internal
+        vars: {ACTION: scan}
+
+  recovery:deploy:
+    desc: Recovery worker deploy
+    cmds:
+      - task: recovery:internal
+        vars: {ACTION: deploy}
+
+  recovery:preview:
+    desc: Preview synthetic playback decisions offline
+    cmds:
+      - cd scripts && python3 -c 'from recovery_demo.fixtures import preview; preview()'
+
+  recovery:demo:
+    desc: Run scheduled recovery scenarios on an internal Docker network
+    cmds:
+      - bash scripts/test-import-rp-history-postgres.sh --recovery
+
+  recovery:test:
+    desc: Run policy, contract, operations and fault tests on disposable resources
+    cmds:
+      - python3 -m unittest discover -s scripts -p 'test_recovery*.py' -v
+      - bash scripts/test-import-rp-history-postgres.sh --recovery --faults

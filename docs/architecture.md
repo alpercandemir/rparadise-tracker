@@ -28,11 +28,16 @@ Concise architectural map for Radio Paradise Tracker. For API query contracts se
 6. **Observability & Production Runtime (`observability/`, `compose*.yaml`, `Caddyfile`)**
    - Docker Compose stack on Oracle Always Free VM behind Caddy HTTPS; optional Prometheus, Grafana, Loki, Alloy, Alertmanager, and Blackbox exporter.
 
+7. **Optional online recovery (`scripts/recovery/`, `compose.recovery.yaml`)**
+   - A single elected Python worker reconciles bounded RP history against committed observations. It stages no archive-wide merge. New rows carry station times, canonical source keys and per-incident provenance.
+   - PostgreSQL transaction advisory lock `(127935, hashtext(channel))` protects both writers before reading playback or song state. The scheduler still advances its in-memory key only after commit. Keep the [compatibility gate and rollback order](recovery.md#prepare-a-host) when changing either writer.
+   - A fresh transaction verifies the committed keys, aggregates and checkpoint before recording success and enqueuing mail. PostgreSQL holds control revisions, pending work, coverage, the outbox and weekly history.
+
 ## Risk Tiers & Change Boundaries
 
 | Risk Tier | Paths / Areas | Why | Required Proof |
 | --- | --- | --- | --- |
-| **High** | `SongService.java`, `SongTrackerScheduler.java`, `model/`, `repository/`, `scripts/migrations/`, `RecordsController.java`, `SongController.java`, `docs/records-api.md`, `.github/workflows/deploy.yml`, `.github/workflows/protected-verify.yml`, `compose*.yaml` | Irreversible data corruption, broken play deduplication, broken public API/timezone contracts, or production outage | `task check:full` (with disposable Postgres), explicit rollback note, and passing `protected-verify` CI |
+| **High** | Online recovery writes and rollout, `SongService.java`, `SongTrackerScheduler.java`, `model/`, `repository/`, `scripts/migrations/`, `RecordsController.java`, `SongController.java`, `docs/records-api.md`, `.github/workflows/deploy.yml`, `.github/workflows/protected-verify.yml`, `compose*.yaml` | Irreversible data corruption, broken play deduplication, broken public API/timezone contracts, or production outage | `task check:full` (with disposable Postgres), explicit rollback note, and passing `protected-verify` CI |
 | **Medium** | Other `src/main/java/**`, `scripts/*.py`, `frontend/src/services/**`, `observability/prometheus/alerts.yml`, `AGENTS.md`, `.github/CODEOWNERS`, `Taskfile.yml` | Behavior changes, cache/enrichment regressions, alerting or workflow drift | `task check` + `task test:scripts` (and `task test:postgres` if touching SQL/queries) |
 | **Low** | `frontend/src/components/**` (UI-only), `docs/**` (non-contract), `README.md`, screenshots | Reversible UI or documentation updates | `task check` (or frontend build/test for UI changes) |
 

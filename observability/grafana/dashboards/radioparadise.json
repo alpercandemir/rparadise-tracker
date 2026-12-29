@@ -837,6 +837,25 @@
         "dedupStrategy": "none",
         "enableLogDetails": true
       }
+    },
+    {
+      "id": 101,
+      "title": "Playback recovery pause duration",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 59, "w": 12, "h": 5},
+      "targets": [{"refId": "A", "expr": "rp_recovery_pause_seconds", "instant": true}],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {"mode": "absolute", "steps": [
+            {"value": null, "color": "green"}, {"value": 3600, "color": "orange"},
+            {"value": 86400, "color": "red"}
+          ]}
+        },
+        "overrides": []
+      },
+      "options": {"colorMode": "background"}
     }
   ],
   "templating": {

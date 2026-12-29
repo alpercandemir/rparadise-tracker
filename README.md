@@ -211,6 +211,16 @@ npm --prefix frontend run dev
 
 Frontend runs on `http://localhost:3000` and proxies `/api` to the backend. Node.js 24 is used by CI and Docker. See the [frontend guide](frontend/README.md) for components and UI behavior.
 
+## Playback recovery
+
+Run `task recovery:demo` to see two missed Main broadcasts restored and verified
+with disposable PostgreSQL, a synthetic playlist and a private SMTP inbox.
+The optional [recovery worker](docs/recovery.md) runs independently of the app.
+It requires operator setup and starts in observe mode by default.
+[Recovery email](docs/recovery.md#configuration-and-email) uses 000form Express
+by default. Verify the recipient once. Authenticated SMTP is optional as a
+fallback or as the sole delivery method.
+
 ## Deploy to a server
 
 Use a Linux VM with Docker/Compose and a domain whose DNS records point to that VM. A 4 GB RAM VM is a reasonable starting point for this stack. Clone this repository onto the server and copy `.env.example` to `.env`. Set:

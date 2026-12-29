@@ -3,6 +3,11 @@ name: Deploy
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Release scope
+        type: choice
+        options: [mixed, worker]
+        default: mixed
       image_sha:
         description: Commit SHA to deploy (or use the Rollback button with an older SHA)
         required: true
@@ -58,7 +63,31 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Select release scope and check collector compatibility
+        id: scope
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+          REQUESTED: ${{ inputs.target }}
+        run: |
+          target="${DEPLOY_USER}@${DEPLOY_HOST}"
+          remote=(ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$target")
+          enabled=$("${remote[@]}" "cd '${DEPLOY_DIR}' && if test -f .recovery-enabled; then echo yes; else echo no; fi")
+          scope="${REQUESTED:-mixed}"
+          if [[ $enabled == yes ]]; then
+            test -f scripts/rollout-recovery.sh || { echo 'Stop and disable recovery before a legacy app rollback.'; exit 1; }
+            if [[ -z $REQUESTED ]]; then
+              image=$("${remote[@]}" "cd '${DEPLOY_DIR}' && sudo docker compose -f compose.yaml ps --format '{{.Image}}' app")
+              scope=$(bash scripts/recovery-release-target.sh "${image##*:sha-}" "$(git rev-parse HEAD)")
+            fi
+          else
+            echo "Worker intentionally disabled on host." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+          echo "target=$scope" >> "$GITHUB_OUTPUT"
       - name: Copy production runtime configuration
+        if: steps.scope.outputs.target == 'mixed'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -73,6 +102,7 @@ jobs:
             "cd '${DEPLOY_DIR}/scripts' && mv run-recording-backfill.sh.next run-recording-backfill.sh && mv install-recording-retry.sh.next install-recording-retry.sh"
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes scripts/systemd/rparadise-recording-retry.service scripts/systemd/rparadise-recording-retry.timer "${target}:${DEPLOY_DIR}/scripts/systemd/"
       - name: Deploy image
+        if: steps.scope.outputs.target == 'mixed'
         env:
           IMAGE: ghcr.io/alpercandemir/rparadise-tracker:sha-${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.image_sha }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -87,6 +117,7 @@ jobs:
             --resolve "${DEPLOY_SITE_HOST}:443:${DEPLOY_HOST}" \
             "https://${DEPLOY_SITE_HOST}/api/songs"
       - name: Update daily recording retry worker
+        if: steps.scope.outputs.target == 'mixed'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -95,3 +126,21 @@ jobs:
           target="${DEPLOY_USER}@${DEPLOY_HOST}"
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$target" \
             "cd '${DEPLOY_DIR}' && bash scripts/install-recording-retry.sh"
+
+      - name: Roll out enabled recovery worker
+        if: steps.scope.outputs.enabled == 'yes'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+        run: |
+          target="${DEPLOY_USER}@${DEPLOY_HOST}"
+          sha=$(git rev-parse HEAD)
+          opts=(-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes)
+          ssh "${opts[@]}" "$target" "mkdir -p '${DEPLOY_DIR}/scripts'"
+          scp "${opts[@]}" scripts/recovery-compose.sh scripts/recovery-ops.sh scripts/rollout-recovery.sh "${target}:${DEPLOY_DIR}/scripts/"
+          scp "${opts[@]}" Taskfile.yml "${target}:${DEPLOY_DIR}/"
+          scp "${opts[@]}" compose.recovery.yaml "${target}:${DEPLOY_DIR}/compose.recovery.yaml.next"
+          ssh "${opts[@]}" "$target" "cd '${DEPLOY_DIR}' && sudo bash scripts/rollout-recovery.sh '$sha'" |
+            tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

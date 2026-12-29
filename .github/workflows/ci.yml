@@ -29,6 +29,24 @@ jobs:
       - run: bash scripts/test-records-postgres.sh
       - run: python3 -m unittest discover -s scripts -p 'test_archive_rp_history.py' -v
       - run: bash scripts/test-import-rp-history-postgres.sh
+      - name: Validate recovery configuration, policies and isolated worker
+        env:
+          RECOVERY_CI_SAVE: "1"
+        run: |
+          go install github.com/go-task/task/v3/cmd/task@v3.55.0
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          bash scripts/check-recovery-compose.sh
+          docker build --platform linux/arm64 -f Dockerfile.recovery --build-arg REVISION="$GITHUB_SHA" -t rparadise-recovery:ci .
+          task recovery:preview
+          task recovery:test
+          task recovery:demo
+          docker save rparadise-recovery:ci -o "$RUNNER_TEMP/worker.tar"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: worker-${{ github.sha }}
+          path: ${{ runner.temp }}/worker.tar
+          retention-days: 2
       - run: npm ci --prefix frontend
       - run: npm --prefix frontend test
       - run: npm --prefix frontend run build
@@ -56,3 +74,16 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: ghcr.io/alpercandemir/rparadise-tracker:sha-${{ github.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: worker-${{ github.sha }}
+          path: ${{ runner.temp }}
+      - name: Promote the exact worker image tested by CI
+        run: |
+          docker load -i "$RUNNER_TEMP/worker.tar"
+          test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' rparadise-recovery:ci)" = "$GITHUB_SHA"
+          release="ghcr.io/alpercandemir/rparadise-tracker-recovery:sha-$GITHUB_SHA"
+          docker tag rparadise-recovery:ci "$release"
+          docker push "$release"
+          docker image inspect --format '{{.Id}} {{json .RepoDigests}}' "$release" >> "$GITHUB_STEP_SUMMARY"

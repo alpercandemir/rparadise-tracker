@@ -1,0 +1,45 @@
+services:
+  recovery-worker:
+    image: ${RECOVERY_IMAGE:-rparadise-recovery:local}
+    profiles: [recovery]
+    restart: unless-stopped
+    stop_grace_period: 45s
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    cpus: 0.50
+    pids_limit: 32
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+    secrets:
+      - recovery_password
+      - source: recovery_mail_${RECOVERY_EMAIL_PROVIDER:-000form}
+        target: smtp_password
+    environment:
+      RECOVERY_MODE: ${RECOVERY_MODE:-observe}
+      RECOVERY_SCAN_INTERVAL_SECONDS: ${RECOVERY_SCAN_INTERVAL_SECONDS:-900}
+      RECOVERY_LOOKBACK_HOURS: ${RECOVERY_LOOKBACK_HOURS:-24}
+      RECOVERY_MAX_AUTO_RECORDS: ${RECOVERY_MAX_AUTO_RECORDS:-20}
+      RECOVERY_SETTLE_MINUTES: ${RECOVERY_SETTLE_MINUTES:-10}
+      RECOVERY_ALERT_AFTER_MINUTES: ${RECOVERY_ALERT_AFTER_MINUTES:-30}
+      RECOVERY_EMAIL_PROVIDER: ${RECOVERY_EMAIL_PROVIDER:-000form}
+      RECOVERY_EMAIL_TO: ${RECOVERY_EMAIL_TO:-}
+      RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
+      RECOVERY_SMTP_HOST: ${RECOVERY_SMTP_HOST:-}
+      RECOVERY_SMTP_USER: ${RECOVERY_SMTP_USER:-${RECOVERY_EMAIL_FROM:-}}
+      RECOVERY_SMTP_PORT: ${RECOVERY_SMTP_PORT:-587}
+      RECOVERY_DISPLAY_TIMEZONE: ${RECOVERY_DISPLAY_TIMEZONE:-Europe/Istanbul}
+      RECOVERY_WEEKLY_DAY: ${RECOVERY_WEEKLY_DAY:-MONDAY}
+      RECOVERY_WEEKLY_TIME: ${RECOVERY_WEEKLY_TIME:-09:00}
+secrets:
+  recovery_password:
+    file: ./.secrets/recovery_password
+  recovery_mail_smtp:
+    file: ./.secrets/recovery_smtp_password
+  recovery_mail_000form-smtp:
+    file: ./.secrets/recovery_smtp_password
+  # The default Express route has no access to the host SMTP credential.
+  recovery_mail_000form:
+    file: /dev/null

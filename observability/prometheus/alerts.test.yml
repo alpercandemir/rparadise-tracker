@@ -52,3 +52,23 @@ tests:
             exp_annotations:
               summary: Application 5xx response ratio above 5 percent
               description: At least 20 user requests in 5 minutes; health and metric probes excluded. Inspect app and Caddy logs.
+  - name: paused workers still need a heartbeat but may hold mail
+    interval: 30s
+    input_series:
+      - series: 'rp_recovery_paused{job="recovery",instance="worker"}'
+        values: '1+0x20'
+      - series: 'rp_recovery_exhausted{job="recovery",instance="worker"}'
+        values: '2+0x20'
+      - series: 'rp_recovery_heartbeat_seconds{job="recovery",instance="worker"}'
+        values: '0+0x20'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: RecoveryDeliveryBacklog
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: RecoveryHeartbeatStale
+        exp_alerts:
+          - exp_labels: {job: recovery, instance: worker, severity: critical}
+            exp_annotations:
+              summary: Recovery heartbeat missing or stale
+              description: Check the worker and database even during a pause.

@@ -31,6 +31,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.*;
@@ -879,6 +882,35 @@ class RecordsPostgresTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM (SELECT s.id FROM song s JOIN playback_event p ON p.song_id=s.id GROUP BY s.id HAVING s.first_played <> min(p.observed_at) OR s.last_played <> max(p.observed_at) OR s.play_count <> count(*)) mismatches", Long.class)).isZero();
         assertThat(jdbc.queryForList("SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND ((table_name='song' AND column_name IN ('first_played','last_played')) OR (table_name='playback_event' AND column_name='observed_at'))", String.class))
                 .containsExactlyInAnyOrder("timestamp with time zone", "timestamp with time zone", "timestamp with time zone");
+    }
+
+    @Test
+    void recoverySerializesSameSongBeforeCollectorReadsWithoutBlockingOtherChannels() throws Exception {
+        Song prior = service.saveOrUpdateSong(response("A"), "0");
+        Song checkpoint = service.saveOrUpdateSong(response("D"), "0");
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var collector = transactions.execute(status -> {
+                jdbc.execute("select pg_advisory_xact_lock(127935, hashtext('0'))");
+                var same = executor.submit(() -> service.saveOrUpdateSong(response("A"), "0"));
+                var other = executor.submit(() -> service.saveOrUpdateSong(response("A"), "1"));
+                assertThatCode(() -> other.get(5, TimeUnit.SECONDS)).doesNotThrowAnyException();
+                assertThatThrownBy(() -> same.get(300, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+                jdbc.update("""
+                        insert into playback_event(song_id, channel, observed_at, rp_source_key)
+                        values (?, '0', '2025-01-01T12:04:00Z', repeat('b',64))
+                        """, prior.getId());
+                jdbc.update("update song set first_played='2025-01-01T12:04:00Z', play_count=play_count+1 where id=?",
+                        prior.getId());
+                assertThat(plays.findFirstByChannelOrderByObservedAtDescIdDesc("0").orElseThrow()
+                        .getSong().getId()).isEqualTo(checkpoint.getId());
+                return same;
+            });
+            assertThat(collector.get(5, TimeUnit.SECONDS).getPlayCount()).isEqualTo(3);
+        }
+        assertThat(plays.count()).isEqualTo(5);
+        assertThat(songs.findById(prior.getId()).orElseThrow().getFirstPlayed())
+                .isEqualTo(Instant.parse("2025-01-01T12:04:00Z"));
     }
 
     @Test

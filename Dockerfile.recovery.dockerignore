@@ -1,0 +1,5 @@
+**
+!scripts/archive-rp-history.py
+!scripts/import-rp-history.py
+!scripts/recovery/requirements.txt
+!scripts/recovery/*.py
