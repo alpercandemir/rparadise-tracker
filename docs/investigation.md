@@ -24,12 +24,16 @@ bash scripts/check-recovery-compose.sh
 task check:full
 ```
 
-The recovery test task includes the investigation suite so the existing ARM verification
-job runs it before publication. It does not change the released recovery image's Python
+The recovery test task includes the investigation suite. [CI](../.github/workflows/ci.yml)
+runs it in a separate ARM job, which must pass before publication. That job builds its own
+copy of the recovery image. The suite does not change the released image's Python
 dependencies. The SDK test uses an injected HTTP transport and synthetic credentials.
 The mock service scenarios deliberately exercise the real handoff and dispatcher inside
 the disposable project. Ordinary replay, evaluation and scripted results never enter the
 notification feed.
+
+Up to four cases run at a time, each in its own project. The harness prints a case's log
+when it ends and starts no new cases after a failure.
 
 The fault suite runs the same 9 → 11 → 11 event repair with investigation off, on
 and unavailable. It compares the playback and archive rows, coverage, candidates,

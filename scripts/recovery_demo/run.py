@@ -17,7 +17,7 @@ from fixtures import CLOCK, playlist
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from recovery.history import archive, importer
-from recovery_demo import scenarios
+from recovery_demo import investigation_run, scenarios
 
 HERE = Path(__file__).parent
 MIGRATIONS = ROOT / "scripts/migrations"
@@ -261,12 +261,15 @@ def demonstrate(lab, case):
         print("Auto 9 -> 11 -> 11 -> 11 events. SMTP 1 -> 1 -> 1. Checkpoint D.")
 
 
-def run_case(case, env):
+def run_case(case, env, *investigation):
     print("Testing", case, flush=True)
     with tempfile.TemporaryDirectory() as folder:
         # Cases run side by side, so each one owns its containers, network and volumes.
         lab = Lab(Path(folder), "rpdemo" + secrets.token_hex(6), env)
         try:
+            if investigation:
+                investigation_run.run_lab(lab, case, *investigation)
+                return
             lab.prepare()
             if case in DEMOS:
                 demonstrate(lab, case)
@@ -279,11 +282,11 @@ def run_case(case, env):
             lab.compose("down", "-v", "--remove-orphans", "--timeout", "5")
 
 
-def spawn(case, image):
+def spawn(case, *context):
     """Run one case in its own process and print its whole log at once."""
     started = time.monotonic()
     result = subprocess.run(
-        [sys.executable, "-u", __file__, "--case", case, image],
+        [sys.executable, "-u", __file__, "--case", case, *context],
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -294,12 +297,12 @@ def spawn(case, image):
     return result.returncode == 0
 
 
-def run_cases(cases, image):
+def run_cases(cases, *context):
     failures = []
 
     def attempt(case):
         # After a failure, start nothing new but let running cases remove their containers.
-        if not failures and not spawn(case, image):
+        if not failures and not spawn(case, *context):
             failures.append(case)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
@@ -312,7 +315,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--investigation", action="store_true")
     parser.add_argument("--faults", action="store_true")
-    parser.add_argument("--case", nargs=2, help=argparse.SUPPRESS)
+    parser.add_argument("--case", nargs="+", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if any(
         key in os.environ
@@ -336,8 +339,8 @@ def main():
         sys.exit("A local Unix Docker socket is required")
     env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR", "DOCKER_CONFIG") if k in os.environ}
     if args.case:
-        case, env["RECOVERY_IMAGE"] = args.case
-        run_case(case, env)
+        case, env["RECOVERY_IMAGE"], *investigation = args.case
+        run_case(case, env, *investigation)
         return
     env["RECOVERY_IMAGE"] = "rpdemo" + secrets.token_hex(6) + ":fixture"
     if not os.environ.get("RECOVERY_CI_SAVE"):
@@ -346,8 +349,8 @@ def main():
         run("docker", "tag", "rparadise-recovery:ci", env["RECOVERY_IMAGE"], env=env)
     try:
         if args.investigation:
-            from recovery_demo.investigation_run import exercise
-            return exercise(Lab, run, env, ROOT, args.faults)
+            investigation_run.exercise(run, run_cases, env, args.faults)
+            return
         if args.faults:
             output = run(
                 "task",

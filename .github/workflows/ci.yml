@@ -91,7 +91,9 @@ jobs:
       - run: bash scripts/check-recovery-compose.sh
       - run: docker build --platform linux/arm64 -f Dockerfile.recovery --build-arg REVISION="$GITHUB_SHA" -t rparadise-recovery:ci .
       - run: task recovery:preview
-      - run: task recovery:test
+      # The same commands as "task recovery:test", without the investigation job's suite.
+      - run: python3 -m unittest discover -s scripts -p 'test_recovery*.py' -v
+      - run: bash scripts/test-import-rp-history-postgres.sh --recovery --faults
       - run: task recovery:demo
       - run: docker save rparadise-recovery:ci -o "$RUNNER_TEMP/worker.tar"
       - uses: actions/upload-artifact@v7
@@ -100,6 +102,16 @@ jobs:
           name: worker-${{ github.sha }}
           path: ${{ runner.temp }}/worker.tar
           retention-days: 2
+
+  # The same commands as "task investigation:test". Builds its own copy of the worker image.
+  investigation:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest discover -s scripts -p 'test_investigation*.py' -v
+      - run: bash scripts/check-investigation-compose.sh
+      - run: bash scripts/test-import-rp-history-postgres.sh --recovery --investigation --faults
 
   app-image:
     runs-on: ubuntu-24.04-arm
@@ -140,7 +152,7 @@ jobs:
   # Branch protection requires "ci". A skipped dependency must not skip this check.
   ci:
     name: ci
-    needs: [backend, frontend, browser, history, recovery, app-image]
+    needs: [backend, frontend, browser, history, recovery, investigation, app-image]
     if: always()
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10

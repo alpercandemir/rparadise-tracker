@@ -6,66 +6,59 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+REPAIRS = ("off", "on", "unavailable")
 
-def exercise(Lab, run, env, root, faults):
+
+def exercise(run, run_cases, env, faults):
     image = "rpinvest" + secrets.token_hex(6) + ":fixture"
-    env = dict(env, INVESTIGATION_IMAGE=image)
     run("docker", "build", "-f", "Dockerfile.investigation", "-t", image, ".", env=env)
     try:
-        comparisons = []
-        for test in [scenario, escalation, "off", "on", "unavailable"] if faults else [scenario]:
-            with tempfile.TemporaryDirectory() as folder:
-                lab = Lab(Path(folder), "rpdemo" + secrets.token_hex(6), env)
-                lab.base.extend(
-                    [
-                        "-f",
-                        "compose.investigation.yaml",
-                        "-f",
-                        "scripts/recovery_demo/investigation.yaml",
-                        "--profile",
-                        "investigation",
-                    ]
+        with tempfile.TemporaryDirectory() as results:
+            # Longest first, so the short repairs share the remaining slots.
+            cases = ("faults", "escalation", *REPAIRS) if faults else ("demo",)
+            run_cases(cases, env["RECOVERY_IMAGE"], image, results)
+            if faults:
+                off, on, unavailable = (Path(results, mode).read_text() for mode in REPAIRS)
+                assert off == on == unavailable
+                print(
+                    "Identical Phase 1 data, decisions and mail with investigation off, on and unavailable."
                 )
-                lab.write("reader", "reader-only")
-                try:
-                    lab.prepare()
-                    lab.sql((root / "scripts/migrations/2026-12-29-investigation.sql").read_text())
-                    lab.sql("ALTER ROLE investigation_reader PASSWORD 'reader-only'")
-
-                    def execute(*args, lab=lab):
-                        print(
-                            lab.compose(
-                                "run",
-                                "--rm",
-                                "--no-deps",
-                                "-T",
-                                "investigation-worker",
-                                "python",
-                                *args,
-                            ),
-                            flush=True,
-                        )
-
-                    if faults and test is scenario:
-                        execute("sdk_checks.py")
-                    if isinstance(test, str):
-                        comparisons.append(auto_repair(lab, execute, test))
-                    else:
-                        test(lab, execute, faults)
-                except BaseException:
-                    print(
-                        lab.compose("logs", "--tail", "20", "recovery-worker", "fixture", check=False)
-                    )
-                    raise
-                finally:
-                    lab.compose("down", "-v", "--remove-orphans", "--timeout", "5")
-        if faults:
-            assert comparisons[0] == comparisons[1] == comparisons[2]
-            print(
-                "Identical Phase 1 data, decisions and mail with investigation off, on and unavailable."
-            )
     finally:
         run("docker", "image", "rm", image, check=False, env=env)
+
+
+def run_lab(lab, case, image, results):
+    lab.env["INVESTIGATION_IMAGE"] = image
+    lab.base.extend(
+        [
+            "-f",
+            "compose.investigation.yaml",
+            "-f",
+            "scripts/recovery_demo/investigation.yaml",
+            "--profile",
+            "investigation",
+        ]
+    )
+    lab.write("reader", "reader-only")
+    lab.prepare()
+    lab.sql((ROOT / "scripts/migrations/2026-12-29-investigation.sql").read_text())
+    lab.sql("ALTER ROLE investigation_reader PASSWORD 'reader-only'")
+
+    def execute(*args):
+        print(
+            lab.compose("run", "--rm", "--no-deps", "-T", "investigation-worker", "python", *args),
+            flush=True,
+        )
+
+    if case in REPAIRS:
+        Path(results, case).write_text(json.dumps(auto_repair(lab, execute, case)))
+    elif case == "escalation":
+        escalation(lab, execute)
+    else:
+        if case == "faults":
+            execute("sdk_checks.py")
+        scenario(lab, execute, case == "faults")
 
 
 def auto_repair(lab, execute, mode):
@@ -194,7 +187,7 @@ def scenario(lab, execute, faults):
     print(weekly[0][1], frozen, sep="\n")
 
 
-def escalation(lab, execute, faults):
+def escalation(lab, execute):
     """Observe mode, SMTP retries, recreated sender and a host-only critical update."""
     lab.env["RECOVERY_EMAIL_PROVIDER"] = "smtp"
     lab.sql("""insert into rp_history.source_play values
